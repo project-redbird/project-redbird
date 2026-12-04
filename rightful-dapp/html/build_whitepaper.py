@@ -1,7 +1,7 @@
-"""Generate a new PDF from the reviewed public HTML only, locally.
+"""Generate a new PDF from the reviewed public HTML only, during the Render build.
 Install: py -m pip install pymupdf playwright
 Then: py -m playwright install chromium
-Run: py html_to_pdf.py
+Run: python html_to_pdf.py
 """
 from pathlib import Path
 import shutil
@@ -45,7 +45,7 @@ def main():
         staged = DEST / 'rightful-whitepaper.pdf.tmp'
         shutil.copyfile(target, staged)
         staged.replace(DEST / 'rightful-whitepaper.pdf')
-    print('PDF generated. Review before committing.')
+    print('PDF generated for static deployment.')
 
 if __name__ == '__main__':
     main()
