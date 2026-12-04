@@ -1,0 +1,12 @@
+name,url,enabled,explorer,type,address_path,token_path,tx_path,balance_api
+Community aggregator,https://rpc.community.bdag-us.org,TRUE,,,,,,
+1.Capedag,https://rpc.capedag.com,TRUE,,,,,,
+2.Engineering,https://rpc.blockdag.engineering,TRUE,,,,,,
+3.Dvd Mining,https://rpc.dvdmining.com,TRUE,,,,,,
+4.BDAG-US East,https://rpc.east.bdag-us.org,TRUE,https://explorer.east.bdag-us.org,blockscout,/address/{address},/token/{address},/tx/{hash},/api/v2/addresses/{address}/token-balances
+5.BDAG-US West,https://rpc.west.bdag-us.org,TRUE,,,,,,
+6.ENGLAND,https://rpc.england.bdag.us.org,FALSE,,,,,,
+7.BRAZIL,https://rpc.brazil.bdag.us.org,FALSE,,,,,,
+8.DAGCORE-EUROPE,https://rpc.dagcore.net,TRUE,,,,,,
+9.CUSTOM_1-BDAGEXPLORER,https://rpc.bdagexplorer.com,TRUE,,,,,,
+10.CUSTOM_2-CMS-MINING,https://rpc.cms-mining-pool.net,TRUE,,,,,,
