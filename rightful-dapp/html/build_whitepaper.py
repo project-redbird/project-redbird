@@ -27,7 +27,7 @@ def make_pdf(source, target):
         pdf.save(target,garbage=4,clean=True,deflate=True)
 
 def main():
-    source = (DEST / 'whitepaper.html').read_text(encoding='utf-8')
+    source = (DEST / 'redbird-whitepaper.html').read_text(encoding='utf-8')
     with tempfile.TemporaryDirectory(prefix='whitepaper-') as tmp:
         target = Path(tmp) / 'rightful-whitepaper.pdf'
         make_pdf(source, target)

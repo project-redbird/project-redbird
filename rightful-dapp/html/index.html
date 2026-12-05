@@ -1,1 +1,122 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rightful | Project Redbird</title><link rel="stylesheet" href="style.css"><script defer src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script><script defer src="config.js"></script><script defer src="network.js"></script><script defer src="app.js"></script></head><body><main><header><h1 class="brand">RIGHTFUL UTILITY TOKEN</h1><p class="symbol">Symbol: RTFL</p><p>Project Redbird · Independent BlockDAG Community</p><a href="https://t.me/BDAG_Community_Group" target="_blank" rel="noopener noreferrer">Join the Community on Telegram ↗</a><p><a href="whitepaper.html" target="_blank" rel="noopener noreferrer">Whitepaper ↗</a></p></header><aside>Development preview · Read-only entitlement lookup. Minting is not yet available.</aside><section class="historical"><h2>Historical Entitlement</h2><p>You gave them your money for BDAG. 100x, 200x, 500x. They allocated your purchase at a fraction. You got Compressed BDAG. You got Compressed Bonus.</p><p>Now the dashboard doesn't work. Their RPCs and blockchain explorers don't work. You can't even see your compressed allocation or claims.</p><p>I didn't finish my claims before the site went down. Did you?</p><p>I wanted proof of what was rightfully mine. I didn't want just saved screenshots or spreadsheets. I wanted to see it on the blockchain!</p><p>Then I found a way.</p><p>When the networks diverged, the Community Network had the vesting contracts, complete with allocations, claims and bonus! I have decoded that data and can reconstruct more than 99.7% of OUR data, up to the network divergence block!</p><p>No one can issue the unclaimed BDAG. Sad but true. But we can have utility tokens in equal numbers to the unclaimed BDAG.</p><p>If you mint RIGHTFUL, you will have an on-chain record representing what is rightfully yours. It's no longer hidden in mysterious vesting contracts.</p><p>It shows in blockchain explorers.</p><p><strong>IT SHOWS IN YOUR WALLET!</strong></p><p>RIGHTFUL is not currently listed on any exchange, and its value is not tied to BDAG. But if we get enough adopters, who knows?</p></section><section><h2>Discover your Rights</h2><p>Enter a wallet address to read historical allocations directly from the Community blockchain. No wallet connection required.</p><form id="lookup"><label for="wallet">Wallet address</label><div class="line"><input id="wallet" placeholder="0x…" required spellcheck="false"><button id="read">Look up Rights</button></div></form><div class="line"><button id="connect">Connect browser wallet</button><button id="wc">WalletConnect</button><button id="disconnect" disabled>Disconnect</button></div><p id="walletStatus" role="status">Not connected</p><p id="reownState"></p><p id="status" role="status"></p></section><section id="results" hidden><h2>Historical Entitlement — Wallet Results</h2><p id="address"></p><div class="metrics" id="metrics"></div><p id="bonusSummary"></p><p id="summary"></p><details open><summary>Allocation packages</summary><div id="rows" class="allocation-packages"></div></details><p id="explorer"></p></section><section id="per" hidden><h2>Provisional entitlement records</h2><p>Candidate records only. No Rights or minting authority established.</p><div id="candidates"></div></section><section><h2>Rightful token</h2><p id="tokenStatus">Production token address pending.</p><div class="line"><button id="addToken" disabled>Add RTFL to wallet</button><button id="copyToken" disabled>Copy token address</button><button id="validate" disabled>Check explorer balance</button></div><p id="tokenMessage" role="status"></p><div class="mint-panel"><h3>Mint Rightful Tokens</h3><p id="mintRights">Look up your Rights first.</p><label for="mintAmount">Mint Some (RTFL)</label><div class="line"><input id="mintAmount" inputmode="decimal" placeholder="Enter amount" disabled><label class="mint-all"><input type="checkbox" id="mintAll" disabled> Mint All</label></div><button id="mintButton" disabled>Mint RTFL</button><p id="mintStatus" role="status">Production minter and sponsorship service pending. No transaction will be submitted.</p></div></section><section><h2>Network and verification</h2><label for="rpc">Community RPC (automatic rollover)</label><div class="line"><select id="rpc"><option value="">Automatic</option></select><button id="check">Check connection</button></div><p id="networkStatus" role="status">Not checked</p><div id="contracts"></div></section><section><h2>Project Documentation</h2><p><a href="whitepaper.html" target="_blank" rel="noopener noreferrer">Read the Whitepaper ↗</a>. GitHub repository links will be available when published.</p></section><footer>Project Redbird is independent of the original BlockDAG presale team. Historical Rights are not a promise of market value or a refund.</footer></main></body></html>
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>Rightful | Project Redbird</title>
+        <link rel="stylesheet" href="style.css">
+        <script defer src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+        <script defer src="config.js"></script>
+        <script defer src="network.js"></script>
+        <script defer src="app.js"></script>
+    </head>
+    <body>
+        <main>
+            <header>
+                <h1 class="brand">RIGHTFUL UTILITY TOKEN</h1>
+                <p class="symbol">Symbol: RTFL</p>
+                <p>Project Redbird · Independent BlockDAG Community</p>
+                <a href="https://t.me/BDAG_Community_Group" target="_blank" rel="noopener noreferrer">Join the Community on Telegram ↗</a>
+                <p><a href="redbird-whitepaper.html" target="_blank" rel="noopener noreferrer">Whitepaper ↗</a>
+                </p>
+            </header>
+            <aside>Development preview · Read-only entitlement lookup. Minting is not yet available.</aside>
+            <section class="historical">
+                <h2>Historical Entitlement</h2>
+                <p>You gave them your money for BDAG. 100x, 200x, 500x. They allocated your purchase at a fraction. You got Compressed BDAG. You got Compressed Bonus.</p>
+                <p>Now the dashboard doesn't work. Their RPCs and blockchain explorers don't work. You can't even see your compressed allocation or claims.</p>
+                <p>I didn't finish my claims before the site went down. Did you?</p>
+                <p>I wanted proof of what was rightfully mine. I didn't want just saved screenshots or spreadsheets. I wanted to see it on the blockchain!</p>
+                <p>Then I found a way.</p>
+                <p>When the networks diverged, the Community Network had the vesting contracts, complete with allocations, claims and bonus! I have decoded that data and can reconstruct more than 99.7% of OUR data, up to the network divergence block!</p>
+                <p>No one can issue the unclaimed BDAG. Sad but true. But we can have utility tokens in equal numbers to the unclaimed BDAG.</p>
+                <p>If you mint RIGHTFUL, you will have an on-chain record representing what is rightfully yours. It's no longer hidden in mysterious vesting contracts.</p>
+                <p>It shows in blockchain explorers.</p>
+                <p><strong>IT SHOWS IN YOUR WALLET!</strong></p>
+                <p>RIGHTFUL is not currently listed on any exchange, and its value is not tied to BDAG. But if we get enough adopters, who knows?</p>
+            </section>
+            <section>
+                <h2>Discover your Rights</h2>
+                <p>Enter a wallet address to read historical allocations directly from the Community blockchain. No wallet connection required.</p>
+                <form id="lookup">
+                    <label for="wallet">Wallet address</label>
+                    <div class="line">
+                        <input id="wallet" placeholder="0x…" required spellcheck="false">
+                        <button id="read">Look up Rights</button>
+                    </div>
+                </form>
+                <div class="line">
+                    <button id="connect">Connect browser wallet</button>
+                    <button id="wc">WalletConnect</button>
+                    <button id="disconnect" disabled>Disconnect</button>
+                </div>
+                <p id="walletStatus" role="status">Not connected</p>
+                <p id="reownState"></p>
+                <p id="status" role="status"></p>
+            </section>
+            <section id="results" hidden>
+                <h2>Historical Entitlement — Wallet Results</h2>
+                <p id="address"></p>
+                <div class="metrics" id="metrics">
+                </div>
+                <p id="bonusSummary"></p>
+                <p id="summary"></p>
+                <details open>
+                    <summary>Allocation packages</summary>
+                    <div id="rows" class="allocation-packages">
+                    </div>
+                </details>
+                <p id="explorer"></p>
+            </section>
+            <section id="per" hidden>
+                <h2>Provisional entitlement records</h2>
+                <p>Candidate records only. No Rights or minting authority established.</p>
+                <div id="candidates">
+                </div>
+            </section>
+            <section>
+                <h2>Rightful token</h2>
+                <p id="tokenStatus">Production token address pending.</p>
+                <div class="line">
+                    <button id="addToken" disabled>Add RTFL to wallet</button>
+                    <button id="copyToken" disabled>Copy token address</button>
+                    <button id="validate" disabled>Check explorer balance</button>
+                </div>
+                <p id="tokenMessage" role="status"></p>
+                <div class="mint-panel">
+                    <h3>Mint Rightful Tokens</h3>
+                    <p id="mintRights">Look up your Rights first.</p>
+                    <label for="mintAmount">Mint Some (RTFL)</label>
+                    <div class="line">
+                        <input id="mintAmount" inputmode="decimal" placeholder="Enter amount" disabled>
+                        <label class="mint-all"><input type="checkbox" id="mintAll" disabled> Mint All</label>
+                    </div>
+                    <button id="mintButton" disabled>Mint RTFL</button>
+                    <p id="mintStatus" role="status">Production minter and sponsorship service pending. No transaction will be submitted.</p>
+                </div>
+            </section>
+            <section>
+                <h2>Network and verification</h2>
+                <label for="rpc">Community RPC (automatic rollover)</label>
+                <div class="line">
+                    <select id="rpc">
+                        <option value="">Automatic</option>
+                    </select>
+                    <button id="check">Check connection</button>
+                </div>
+                <p id="networkStatus" role="status">Not checked</p>
+                <div id="contracts">
+                </div>
+            </section>
+            <section>
+                <h2>Project Documentation</h2>
+                <p><a href="redbird-whitepaper.html" target="_blank" rel="noopener noreferrer">Read the Whitepaper ↗</a>
+                . GitHub repository links will be available when published.
+                </p>
+            </section>
+            <footer>
+                Project Redbird is independent of the original BlockDAG presale team. Historical Rights are not a promise of market value or a refund.
+            </footer>
+        </main>
+    </body>
+</html>
