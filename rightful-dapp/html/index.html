@@ -80,15 +80,9 @@
             </section>
             <section>
                 <h2>Rightful token</h2>
-                <p id="tokenStatus">Loading production token…</p>
-                <div class="line">
-                    <button id="addToken" disabled>Add RTFL to wallet</button>
-                    <button id="copyToken" disabled>Copy token address</button>
-                    <button id="validate" disabled>Check explorer balance</button>
-                </div>
-                <p id="tokenMessage" role="status"></p>
                 <div class="mint-panel">
-                    <h3>Mint Rightful Tokens</h3>
+                    <h3>Mint Rightful Utility Tokens - Free</h3>
+                    <label><input type="checkbox" id="sponsored" checked> Sponsored minting (no BDAG gas)</label>
                     <p id="mintRights">Look up your Rights first.</p>
                     <label for="mintAmount">Mint Some (RTFL)</label>
                     <div class="line">
@@ -96,8 +90,15 @@
                         <label class="mint-all"><input type="checkbox" id="mintAll" disabled> Mint All</label>
                     </div>
                     <button id="mintButton" disabled>Mint RTFL</button>
-                    <p id="mintStatus" role="status">Direct minting requires BDAG gas in your connected wallet. Sponsored minting is not yet available.</p>
+                    <p id="mintStatus" role="status">Sponsored minting requires a wallet signature. Uncheck to pay your own gas.</p>
                 </div>
+                <p id="tokenStatus"></p>
+                <div class="line">
+                    <button id="addToken" disabled>Add RTFL to wallet</button>
+                    <button id="copyToken" disabled>Copy token address</button>
+                    <button id="validate" disabled>RTFL Balance on Explorer</button>
+                </div>
+                <p id="tokenMessage" role="status"></p>
             </section>
             <section>
                 <h2>Network and verification</h2>
@@ -109,14 +110,6 @@
                     <button id="check">Check connection</button>
                 </div>
                 <p id="networkStatus" role="status">Not checked</p>
-                <div id="contracts">
-                </div>
-            </section>
-            <section>
-                <h2>Project Documentation</h2>
-                <p><a href="whitepaper.html" target="_blank" rel="noopener noreferrer">Read the Whitepaper ↗</a>
-                . GitHub repository links will be available when published.
-                </p>
             </section>
             <footer>
                 Project Redbird is independent of the original BlockDAG presale team. Historical Rights are not a promise of market value or a refund.

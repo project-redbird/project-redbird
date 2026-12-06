@@ -6,20 +6,40 @@ const fmt=n=>{const [a,b]=ethers.formatUnits(n,18).split('.');return BigInt(a).t
 const fmtSummary=n=>{const t=(n+50000000000000000n)/100000000000000000n;return (t/10n).toLocaleString('en-US')+'.'+(t%10n).toString();};
 const msg=e=>e.shortMessage||e.message||String(e);
 function link(el,label,url){const a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';el.append(a);}
+function mintTransactionStatus(prefix,hash,suffix=''){
+ const el=$('mintStatus');
+ el.replaceChildren(document.createTextNode(prefix));
+ if(/^0x[0-9a-fA-F]{64}$/.test(hash)){
+  link(el,hash,'https://explorer.east.bdag-us.org/tx/'+hash);
+  el.lastChild.style.overflowWrap='anywhere';
+ }else el.append(document.createTextNode(hash));
+ el.append(document.createTextNode(suffix));
+}
 function metric(label,value){const d=document.createElement('div');d.className='metric';const s=document.createElement('small');s.textContent=label;const b=document.createElement('strong');b.textContent=fmtSummary(value);d.append(s,b);$('metrics').append(d);}
-const minterABI=['function getMintedRights(address) view returns(uint256)','function getRemainingRights(address) view returns(uint256)','function claim(uint256 amount)'];
+const minterABI=['function getMintedRights(address) view returns(uint256)','function getRemainingRights(address) view returns(uint256)','function claim(uint256 amount)','function nonces(address) view returns(uint256)'];
 let mintRemaining=null;
 function resetMint(){mintRemaining=null;$('mintAmount').value='';$('mintAll').checked=false;$('mintRights').textContent='Look up your Rights first.';updateMint();}
 function updateMint(){const ready=mintRemaining!==null&&mintRemaining>0n&&!!connected&&connected===lastWallet&&!busy;$('mintAll').disabled=!ready;$('mintAmount').disabled=!ready||$('mintAll').checked;let valid=false;try{const n=ethers.parseUnits($('mintAmount').value,18);valid=n>0n&&n<=mintRemaining;}catch{}$('mintButton').disabled=!(ready&&valid);
-if(!busy)$('mintStatus').textContent=ready?'Direct minting: your wallet pays BDAG gas.':'Connect the eligible wallet and look up remaining Rights.';}
+if(!busy)$('mintStatus').textContent=ready?'Choose sponsored minting or pay your own gas.':'Connect the eligible wallet and look up remaining Rights.';}
 $('mintAll').onchange=()=>{$('mintAmount').value=$('mintAll').checked&&mintRemaining!==null?ethers.formatUnits(mintRemaining,18):'';updateMint();};$('mintAmount').oninput=updateMint;
 async function lookup(ev){ev?.preventDefault();if(busy)return;busy=true;$('read').disabled=true;$('results').hidden=$('per').hidden=true;lastWallet='';resetMint();$('validate').disabled=true;$('status').textContent='Reading blockchain…';try{const w=ethers.getAddress($('wallet').value.trim());const data=await withRpc(async p=>{const c=new ethers.Contract(CONFIG.registry,primaryABI,p), q=new ethers.Contract(CONFIG.provisional,perABI,p);const blockTag=await p.getBlockNumber();const opt={blockTag};const [records,rights,locked,count,wallets,ids,plocked]=await Promise.all([c.getRecords(w,opt),c.getRights(w,opt),c.registryLocked(opt),c.recordCount(opt),c.walletCount(opt),q.getIds(w,opt),q.registryLocked(opt)]);const candidates=await Promise.all(ids.map(id=>q.getRecord(id,opt)));return {records,rights,locked,count,wallets,candidates,plocked,blockTag};});let a=0n,b=0n,bonus=0n,claimed=0n;$('rows').replaceChildren();for(const r of data.records){const sum=r.claims.reduce((x,y)=>x+y,0n);a+=r.allocation0;b+=r.allocation1;bonus+=r.bonus;claimed+=sum;const card=document.createElement('div');card.className='allocation-package';const heading=document.createElement('h3');heading.textContent='Package '+($('rows').children.length+1);card.append(heading);const dl=document.createElement('dl');const labels=['Vesting Contract','Batch','No Vesting','Vesting','Bonus','Claim 1','Claim 2','Claim 3','Claim 4','Rights (RTFL)'];const values=['Vesting Contract '+r.vc,String(r.batch),...[r.allocation0,r.allocation1,r.bonus,...r.claims,r.allocation0+r.allocation1+r.bonus-sum].map(fmt)];labels.forEach((label,i)=>{const row=document.createElement('div');if(i===9)row.className='allocation-rights';const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=values[i];row.append(dt,dd);dl.append(row);});card.append(dl);$('rows').append(card);}if(a+b+bonus-claimed!==data.rights)throw Error('Registry totals mismatch');$('metrics').replaceChildren();metric('Allocation Purchased',a+b);metric('Claimed BDAG',claimed);metric('Rightful Tokens (RTFL)',data.rights);$('bonusSummary').textContent='Bonus BDAG: '+fmtSummary(bonus)+' (included in Rights, not Allocation Purchased). '+(data.locked?'Rights shown are entitlement, not minted tokens.':'Preliminary Rights — registry not locked; not minted tokens.');$('address').textContent=w;$('summary').textContent=`${data.records.length} packages · Registry: ${data.locked?'LOCKED':'UNLOCKED — preliminary'} · ${data.count} records / ${data.wallets} wallets · Block ${data.blockTag}`;$('explorer').replaceChildren();const url=explorerLink('addressPath',w);if(url)link($('explorer'),'View wallet on explorer ↗',url);$('candidates').replaceChildren();for(const r of data.candidates){const d=document.createElement('div');d.className='candidate';d.textContent=`Candidate ${r.id} | Original: ${r.original} | Replacement: ${r.replacement===ethers.ZeroAddress?'Not recorded':r.replacement} | Candidate BDAG: ${r.amountKnown?fmt(r.candidateWei):'Unknown'}`;$('candidates').append(d);}if(!data.candidates.length)$('candidates').textContent='No matching candidate records.';$('per').hidden=false;$('results').hidden=false;lastWallet=w;if(CONFIG.minter&&CONFIG.token&&data.locked){try{const [minted,remaining]=await withRpc(async p=>{const m=new ethers.Contract(CONFIG.minter,minterABI,p);const blockTag=await p.getBlockNumber();return Promise.all([m.getMintedRights(w,{blockTag}),m.getRemainingRights(w,{blockTag})]);});if(minted+remaining!==data.rights)throw Error('Minter and registry totals mismatch');mintRemaining=remaining;$('mintRights').textContent='Previously minted: '+fmt(minted)+' RTFL · Remaining: '+fmt(remaining)+' RTFL';}catch(e){$('mintRights').textContent='Minting records unavailable: '+msg(e);}}else{$('mintRights').textContent='Production minting records unavailable.';}$('status').textContent=data.records.length?'Records retrieved.':'No primary allocation records for this address.';if(!data.plocked)$('status').textContent+=' Provisional registry is not locked.';if(CONFIG.token){$('validate').disabled=false;try{const balance=await withRpc(p=>new ethers.Contract(CONFIG.token,tokenABI,p).balanceOf(w));$('tokenStatus').textContent='RTFL balance: '+fmt(balance);}catch(e){$('tokenStatus').textContent='Token balance unavailable: '+msg(e);}}}catch(e){$('status').textContent=msg(e);}finally{busy=false;$('read').disabled=false;updateMint();}}
 async function connect(useWC){try{if(useWC){if(!REOWN_PROJECT_ID)throw Error('Set the public Reown project ID in config.js first.');await import('./walletconnect.js');walletProvider=await window.RightfulWalletConnect.connect();wc=true;}else{walletProvider=window.ethereum;if(!walletProvider)throw Error('No browser wallet detected. Use WalletConnect.');await walletProvider.request({method:'eth_requestAccounts'});wc=false;}const accounts=await walletProvider.request({method:'eth_accounts'});if(!accounts.length)throw Error('No connected account');connected=ethers.getAddress(accounts[0]);$('wallet').value=connected;$('walletStatus').textContent='Connected: '+connected;$('disconnect').disabled=false;$('addToken').disabled=!CONFIG.token;walletProvider.on?.('accountsChanged',()=>clearConnection());walletProvider.on?.('chainChanged',()=>{$('walletStatus').textContent='Wallet network changed; reconnect before token import.';clearConnection();});await lookup();}catch(e){$('walletStatus').textContent=msg(e);}}
 function clearConnection(){walletProvider=null;connected='';resetMint();$('walletStatus').textContent='Not connected';$('disconnect').disabled=true;$('addToken').disabled=true;}
 async function addToken(){try{if(!walletProvider||!CONFIG.token)throw Error('Connect wallet and configure token first');await identity((method,params)=>walletProvider.request({method,params}));const token=ethers.getAddress(CONFIG.token);await withRpc(async p=>{const c=new ethers.Contract(token,tokenABI,p);if(await c.symbol()!==CONFIG.symbol||Number(await c.decimals())!==CONFIG.decimals)throw Error('Token metadata mismatch');});const ok=await walletProvider.request({method:'wallet_watchAsset',params:{type:'ERC20',options:{address:token,symbol:CONFIG.symbol,decimals:CONFIG.decimals}}});$('tokenMessage').textContent=ok?'Wallet accepted token import.':'Token import not confirmed.';}catch(e){$('tokenMessage').textContent=msg(e)+' — use manual import if unsupported.';}}
-async function validate(){try{const e=explorerEntry();if(!e?.balanceApi||!lastWallet||!CONFIG.token)throw Error('Explorer or token unavailable');const w=lastWallet;const r=await fetch(e.explorer+e.balanceApi.replace('{address}',w),{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Explorer HTTP '+r.status);const j=await r.json();if(!Array.isArray(j))throw Error('Unexpected explorer response');const item=j.find(x=>(x.token?.address_hash||x.token?.address||'').toLowerCase()===CONFIG.token.toLowerCase());if(!item)throw Error('Token not listed by explorer; balance unverified');const actual=await withRpc(p=>new ethers.Contract(CONFIG.token,tokenABI,p).balanceOf(w));$('tokenMessage').textContent=BigInt(item.value)===actual?'Explorer balance matches RPC.':'Explorer and RPC balances differ; RPC is authoritative.';}catch(e){$('tokenMessage').textContent=msg(e);}}
+async function validate(){
+ const w=lastWallet, e=explorerEntry();
+ if(!w||!CONFIG.token||!e?.explorer){$('tokenMessage').textContent='Look up a wallet first; explorer unavailable.';return;}
+ // Open the wallet-specific token holdings page directly, avoiding explorer API CORS and indexing failures.
+ const url=e.explorer.replace(/\/$/,'')+'/token/'+encodeURIComponent(CONFIG.token)+'?tab=holders';
+ const walletUrl=e.explorer.replace(/\/$/,'')+'/address/'+encodeURIComponent(w)+'?tab=tokens';
+ window.open(walletUrl,'_blank','noopener,noreferrer');
+ $('tokenMessage').replaceChildren(document.createTextNode('Find RTFL in this wallet’s explorer token holdings. '));
+ link($('tokenMessage'),'Open wallet token holdings ↗',walletUrl);
+ $('tokenMessage').append(document.createTextNode(' · '));
+ link($('tokenMessage'),'RTFL token holders ↗',url);
+}
 $('lookup').onsubmit=lookup;$('connect').onclick=()=>connect(false);$('wc').onclick=()=>connect(true);$('disconnect').onclick=async()=>{try{if(wc)await window.RightfulWalletConnect.disconnect();}finally{clearConnection();}};$('addToken').onclick=addToken;$('copyToken').onclick=async()=>{try{await navigator.clipboard.writeText(CONFIG.token);$('tokenMessage').textContent='Address copied.';}catch(e){$('tokenMessage').textContent=CONFIG.token;}};$('validate').onclick=validate;$('check').onclick=async()=>{try{await withRpc(p=>p.getBlockNumber());}catch(e){$('status').textContent=msg(e);}};
-(async()=>{try{await initNetwork();for(const [label,address] of [['Primary registry',CONFIG.registry],['Provisional registry',CONFIG.provisional],['RTFL token',CONFIG.token],['Rights minter',CONFIG.minter]]){const p=document.createElement('p');p.textContent=label+': ';const url=address&&explorerLink('addressPath',address);if(url)link(p,address,url);else p.append(address||'Pending');$('contracts').append(p);}$('copyToken').disabled=!CONFIG.token;if(CONFIG.token)$('tokenStatus').textContent=CONFIG.token;await withRpc(p=>p.getBlockNumber());}catch(e){$('status').textContent=msg(e);}})();
+(async()=>{try{await initNetwork();$('copyToken').disabled=!CONFIG.token;$('tokenStatus').textContent='';await withRpc(p=>p.getBlockNumber());}catch(e){$('status').textContent=msg(e);}})();
 
 // Direct minting only. Never retry a transaction automatically across RPCs.
 $('mintButton').onclick=async()=>{
@@ -39,6 +59,19 @@ $('mintButton').onclick=async()=>{
   if(await token.symbol()!==CONFIG.symbol||Number(await token.decimals())!==18||!await token.mintingLocked()||!await registry.registryLocked()||!await provisional.registryLocked())throw Error('Production contract checks failed');
   const [rights,minted,remaining]=await Promise.all([registry.getRights(w),minter.getMintedRights(w),minter.getRemainingRights(w)]);
   if(minted+remaining!==rights||amount>remaining)throw Error('Rights changed or mismatch; refresh lookup');
+  if($('sponsored').checked){
+   if(!CONFIG.sponsorUrl)throw Error('Sponsor URL not configured');
+   const nonce=await minter.nonces(w),deadline=BigInt(Math.floor(Date.now()/1000)+300);
+   $('mintStatus').textContent='Sign your mint authorization. No BDAG gas required.';
+   const signature=await signer.signTypedData({name:'Rightful Rights Minter',version:'1',chainId:1404,verifyingContract:CONFIG.minter},{Claim:[{name:'wallet',type:'address'},{name:'amount',type:'uint256'},{name:'nonce',type:'uint256'},{name:'deadline',type:'uint256'}]},{wallet:w,amount,nonce,deadline});
+   submitted=true;
+   const response=await fetch(CONFIG.sponsorUrl.replace(/\/$/,'')+'/mint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wallet:w,amount:String(amount),deadline:String(deadline),signature})});
+   const result=await response.json();hash=result.hash||'';
+   if(!response.ok||!result.ok)throw Error(result.error||'Sponsor rejected request');
+   const receipt=await provider.getTransactionReceipt(hash);
+   if(!receipt||receipt.status!==1||receipt.to.toLowerCase()!==CONFIG.minter.toLowerCase())throw Error('Check sponsored transaction on explorer');
+   busy=false;await lookup();mintTransactionStatus('Sponsored mint confirmed: '+fmt(amount)+' RTFL · ',hash);return;
+  }
   await minter.claim.staticCall(amount);
   const gas=await minter.claim.estimateGas(amount);
   const fees=await provider.getFeeData();
@@ -51,13 +84,14 @@ $('mintButton').onclick=async()=>{
   $('mintStatus').textContent='Confirm mint in your wallet. Estimated gas cost: '+ethers.formatEther(gas*price)+' BDAG.';
   submitted=true;
   const tx=await minter.claim(amount); hash=tx.hash;
-  $('mintStatus').textContent='Submitted: '+hash+' — waiting for confirmation.';
+  mintTransactionStatus('Submitted: ',hash,' — waiting for confirmation.');
   const receipt=await tx.wait(1,120000);
   if(!receipt||receipt.status!==1)throw Error('Mint not confirmed');
   busy=false; await lookup();
-  $('mintStatus').textContent='Mint confirmed: '+fmt(amount)+' RTFL · '+hash;
+  mintTransactionStatus('Mint confirmed: '+fmt(amount)+' RTFL · ',hash);
  }catch(e){
-  $('mintStatus').textContent=(hash?'Transaction '+hash+' — ':submitted?'Submission attempted — check wallet history before retrying. ':'')+msg(e);
+  if(hash)mintTransactionStatus('Transaction ',hash,' — '+msg(e));
+  else $('mintStatus').textContent=(submitted?'Submission attempted — check wallet history before retrying. ':'')+msg(e);
   if(submitted){mintRemaining=null;$('mintRights').textContent='Refresh Rights and check wallet history before another mint.';}
- }finally{busy=false;$('read').disabled=false;$('connect').disabled=false;$('wc').disabled=false;$('disconnect').disabled=!connected;const status=$('mintStatus').textContent;updateMint();$('mintStatus').textContent=status;}
+ }finally{busy=false;$('read').disabled=false;$('connect').disabled=false;$('wc').disabled=false;$('disconnect').disabled=!connected;const status=Array.from($('mintStatus').childNodes);updateMint();$('mintStatus').replaceChildren(...status);}
 };
