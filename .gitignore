@@ -1,2 +1,12 @@
+# Private working directory
 /no-git/
+
+$ Remix stuff
 /.deps/
+
+# Python cache
+__pycache__/
+
+# Generated contract artifacts
+/artifacts/
+/.states/
