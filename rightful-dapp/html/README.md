@@ -9,7 +9,7 @@ The Rightful dApp provides access to historical BDAG entitlements, provisional e
 
 ### config.js
 
-Contains blockchain configuration, registry addresses, fork identification and wallet connectivity settings. Configure the production token and RightsMinter addresses for minting integration.
+Contains blockchain configuration, registry addresses, fork identification and wallet connectivity settings. Production token and RightsMinter addresses are configured.
 
 For Reown, use a public project ID and configure the permitted origins for localhost and rightful.cc. Injected browser wallets can operate without Reown. No private keys belong in the frontend.
 
@@ -39,7 +39,7 @@ The development interface defaults to Mint Some. Mint All is intended to use the
 
 The production contracts have been deployed. Frontend integration, production contract identity checks and minting acceptance testing remain necessary. Sponsored minting also requires a verified sponsorship service.
 
-The documented development draft deliberately disables transaction submission. Do not enable minting until the applicable integration and acceptance checks have passed.
+Direct minting is enabled for local acceptance testing. The connected wallet pays BDAG gas. Sponsored minting is not implemented. Verify production contract identity and complete acceptance testing before public deployment.
 
 ## Production contracts
 
