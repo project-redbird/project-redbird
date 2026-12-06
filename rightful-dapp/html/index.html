@@ -46,13 +46,15 @@
                     <label for="wallet">Wallet address</label>
                     <div class="line">
                         <input id="wallet" placeholder="0x…" required spellcheck="false">
-                        <button id="read">Look up Rights</button>
                     </div>
                 </form>
                 <div class="line">
                     <button id="connect">Connect browser wallet</button>
                     <button id="wc">WalletConnect</button>
                     <button id="disconnect" disabled>Disconnect</button>
+                </div>
+                <div class="line">
+                    <button id="read" type="submit" form="lookup">Look up Rights ... No Connect / No Mint</button>
                 </div>
                 <p id="walletStatus" role="status">Not connected</p>
                 <p id="reownState"></p>
