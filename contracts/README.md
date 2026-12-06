@@ -41,7 +41,11 @@ Supports direct and sponsored RTFL minting against verified historical and appro
 Enables one-way BDAG-to-RTFL conversion at a 1:1 ratio, subject to the conversion reserve limit. Dormant at launch.
 
 
-## Testing contract
+## Testing contracts
+
+### PRB1.sol
+
+Early test token Project RedBird 1 for wallet/dapp dev
 
 ### TestTreasury.sol
 
