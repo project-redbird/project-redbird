@@ -1,7 +1,7 @@
 """Generate a new PDF from the reviewed public HTML only, during the Render build.
 Install: py -m pip install pymupdf playwright
 Then: py -m playwright install chromium
-Run: python html_to_pdf.py
+Run: python build_whitepaper.py
 """
 from pathlib import Path
 import shutil
@@ -28,6 +28,12 @@ def make_pdf(source, target):
 
 def main():
     source = (DEST / 'redbird-whitepaper.html').read_text(encoding='utf-8')
+    # Inline only the trusted local stylesheet for offline PDF rendering.
+    link = '<link rel="stylesheet" href="style.css">'
+    if source.count(link) != 1:
+        raise ValueError('Expected one whitepaper stylesheet link')
+    css = (DEST / 'style.css').read_text(encoding='utf-8')
+    source = source.replace(link, '<style>' + css + '</style>')
     with tempfile.TemporaryDirectory(prefix='whitepaper-') as tmp:
         target = Path(tmp) / 'rightful-whitepaper.pdf'
         make_pdf(source, target)

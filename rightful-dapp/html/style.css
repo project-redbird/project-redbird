@@ -5,3 +5,132 @@
 .brand{margin:0;font-size:clamp(26px,5vw,48px);line-height:1.2;letter-spacing:.04em}.symbol{color:var(--red);font-weight:700;font-size:18px;margin-top:8px}.historical p:last-child{margin-bottom:0}
 
 .mint-panel{border-top:1px solid #393b44;margin-top:18px;padding-top:12px}.mint-all{display:flex;align-items:center;gap:8px}.mint-all input{flex:none}#mintButton{background:#b92d35;border-color:#b92d35}
+
+/* Whitepaper viewer: separate from document typography. */
+.whitepaper-viewer {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+}
+.whitepaper-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 20px;
+    border-bottom: 1px solid #34363e;
+}
+.whitepaper-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--red);
+    border-radius: 7px;
+    text-decoration: none;
+}
+.whitepaper-frame {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    border: 0;
+    background: white;
+    color-scheme: light;
+}
+
+/* Whitepaper document: isolated from dApp styling. */
+body.whitepaper-document {
+    color-scheme: light;
+    background: white;
+    font:16px/1.55 Arial,sans-serif;
+    color:#20242a;
+    overflow-wrap: normal;
+    margin:0 auto;
+    max-width:900px;
+    padding:24px;
+}
+.whitepaper-document h1, .whitepaper-document h2, .whitepaper-document h3 {
+    line-height:1.2;
+    color:#8e2028;
+    break-after:avoid;
+}
+.whitepaper-document h1 {
+    font-size:30px;
+}
+.whitepaper-document h2 {
+    font-size:24px;
+}
+.whitepaper-document h3 {
+    font-size:19px;
+}
+.whitepaper-document p {
+    margin:0 0 9px;
+    white-space:pre-wrap;
+}
+.whitepaper-document table {
+    border-collapse:collapse;
+    width:100%;
+    margin:12px 0 20px;
+    font-size:13px;
+    overflow-wrap:anywhere;
+}
+.whitepaper-document td, .whitepaper-document th {
+    border:1px solid #b8bdc5;
+    padding:6px;
+    vertical-align:top;
+}
+.whitepaper-document th {
+    background:#eee;
+    text-align:left;
+}
+.whitepaper-document td p, .whitepaper-document th p {
+    margin:0;
+}
+.whitepaper-document img {
+    max-width:100%;
+    max-height:500px;
+    object-fit:contain;
+    display:block;
+    margin:12px auto;
+}
+.whitepaper-document li {
+    margin:4px 0;
+}
+
+.whitepaper-document a {
+    color:#8e2028;
+}
+.whitepaper-document .title {
+    text-align:center;
+    font-size:30px;
+    font-weight:bold;
+}
+@page redbird {
+    size:Letter;
+    margin:0.65in;
+}
+@media print {
+    
+    body.whitepaper-document {
+        page: redbird;
+        padding:0;
+        font-size:11pt;
+        max-width:none;
+    }
+    .whitepaper-document tr, .whitepaper-document img {
+        break-inside:avoid;
+    }
+    .whitepaper-document thead {
+        display:table-header-group;
+    }
+    .whitepaper-document table {
+        font-size:9pt;
+    }
+}
+
+.whitepaper-document main { max-width: none; margin: 0; padding: 0; }
+.whitepaper-document td, .whitepaper-document th { white-space: normal; text-align: left; }
+.whitepaper-document h2 { margin: 0.83em 0; }
+.whitepaper-document p { overflow-wrap: normal; }
