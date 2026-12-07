@@ -188,8 +188,10 @@ body:not(.whitepaper-document):not(.whitepaper-viewer) main > aside {
     border-left-width: calc(4px + 0.5pt);
 }
 
-#communityNetwork{max-width:600px;margin-left:auto;margin-right:auto}
-#communityTitle{text-align:center}
+#communityNetwork{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px;width:100%}
+#communityNetwork>section{margin:0;min-width:0;border-color:#BF00FF;border-width:calc(1px + 0.5pt)}
+#communityNetwork h2{text-align:center}
+@media(max-width:760px){#communityNetwork{grid-template-columns:minmax(0,1fr)}}
 .community-stats{margin:0}
 .community-stats>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:3px 0;align-items:baseline}
 .community-stats dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
