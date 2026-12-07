@@ -9,6 +9,7 @@
         <script defer src="config.js"></script>
         <script defer src="network.js"></script>
         <script defer src="app.js"></script>
+        <script defer src="community-stats.js"></script>
     </head>
     <body>
         <main>
@@ -38,6 +39,15 @@
                 <p>It shows in blockchain explorers.</p>
                 <p><strong>IT SHOWS IN YOUR WALLET!</strong></p>
                 <p>RIGHTFUL is not currently listed on any exchange, and its value is not tied to BDAG. But if we get enough adopters, who knows?</p>
+            </section>
+            <section id="communityNetwork" aria-labelledby="communityTitle">
+                <h2 id="communityTitle">Community Network</h2>
+                <dl class="community-stats">
+                    <div><dt>Total Unclaimed BDAG</dt><dd id="communityUnclaimed">Loading…</dd></div>
+                    <div><dt>Total Minted RTFL</dt><dd id="communityMinted">Loading…</dd></div>
+                    <div><dt>Wallets Minted RTFL</dt><dd id="communityWallets">Loading…</dd></div>
+                </dl>
+                <p id="communityNote" class="community-note" role="status">Historical unclaimed allocation includes known provisional candidates.</p>
             </section>
             <section>
                 <h2>Discover your Rights</h2>
@@ -84,9 +94,10 @@
                 <h2>Rightful token</h2>
                 <div class="mint-panel">
                     <h3>Mint Rightful Utility Tokens - Free</h3>
+                    <p>Choose sponsored minting or pay your own gas.</p>
                     <label><input type="checkbox" id="sponsored" checked> Sponsored minting (no BDAG gas)</label>
                     <p id="mintRights">Look up your Rights first.</p>
-                    <label for="mintAmount">Mint Some (RTFL)</label>
+                    <label for="mintAmount">Mint a Few or Mint all Rightful (RTFL)</label>
                     <div class="line">
                         <input id="mintAmount" inputmode="decimal" placeholder="Enter amount" disabled>
                         <label class="mint-all"><input type="checkbox" id="mintAll" disabled> Mint All</label>
