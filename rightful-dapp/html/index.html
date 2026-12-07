@@ -5,6 +5,13 @@
         <meta name="viewport" content="width=device-width,initial-scale=1">
         <title>Rightful | Project Redbird</title>
         <link rel="stylesheet" href="style.css">
+        <link rel="icon" href="myfavico.ico" type="image/x-icon">
+        <style>
+            @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+            #faq details { margin-top: 14px; padding: 12px 0; border-top: 1px solid #393b44; }
+            #faq summary { cursor: pointer; }
+            #faq details p { margin-bottom: 0; }
+        </style>
         <script defer src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
         <script defer src="config.js"></script>
         <script defer src="network.js"></script>
@@ -13,7 +20,7 @@
     </head>
     <body>
         <main>
-            <header>
+            <header id="top">
                 <h1 class="brand">RIGHTFUL UTILITY TOKEN</h1>
                 <p class="symbol">Symbol: RTFL</p>
                 <div class="project-intro">
@@ -23,6 +30,7 @@
                         <a href="https://t.me/BDAG_Community_Group" target="_blank" rel="noopener noreferrer">Join the Community on Telegram ↗</a>
                         <a href="whitepaper.html" target="_blank" rel="noopener noreferrer">Read Whitepaper ↗</a>
                         <a href="https://github.com/project-redbird/project-redbird" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+                        <a href="#faq">faq</a>
                     </div>
                 </div>
             </header>
@@ -34,10 +42,11 @@
                 <p>I wanted proof of what was rightfully mine. I didn't want just saved screenshots or spreadsheets. I wanted to see it on the blockchain!</p>
                 <p>Then I found a way.</p>
                 <p>When the networks diverged, the Community Network had the vesting contracts, complete with allocations, claims and bonus! I have decoded that data and can reconstruct more than 99.7% of OUR data, up to the network divergence block!</p>
+                <p>Nearly 100 Billion in UNCLAIMED BDAG! Over 70,000 Claim Wallets!</p>
                 <p>No one can issue the unclaimed BDAG. Sad but true. But we can have utility tokens in equal numbers to the unclaimed BDAG.</p>
                 <p>If you mint RIGHTFUL, you will have an on-chain record representing what is rightfully yours. It's no longer hidden in mysterious vesting contracts.</p>
-                <p>It shows in blockchain explorers.</p>
-                <p><strong>IT SHOWS IN YOUR WALLET!</strong></p>
+                <p>It shows in the blockchain explorers.</p>
+                <p><strong style="color: #ff3333;">IT SHOWS IN YOUR WALLET!</strong></p>
                 <p>RIGHTFUL is not currently listed on any exchange, and its value is not tied to BDAG. But if we get enough adopters, who knows?</p>
             </section>
             <div id="communityNetwork">
@@ -131,6 +140,14 @@
                     <button id="check">Check connection</button>
                 </div>
                 <p id="networkStatus" role="status">Not checked</p>
+            </section>
+            <section id="faq" aria-labelledby="faqTitle">
+                <h2 id="faqTitle">Frequently Asked Questions</h2>
+                <a href="#top">back to top</a>
+                <details>
+                    <summary>Is RTFL the same as BDAG?</summary>
+                    <p>No. BDAG is the native coin of blockchain1404. RTFL is a utility token that simply records your unclaimed BDAG allocation in your wallet.</p>
+                </details>
             </section>
             <footer>
                 Project Redbird is independent of the original BlockDAG presale team. Historical Rights are not a promise of market value or a refund.
