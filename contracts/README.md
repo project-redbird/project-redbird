@@ -2,6 +2,17 @@
 
 **Rightful (RTFL)** · BlockDAG Community Network · Chain ID 1404
 
+## Compiler settings
+
+| Setting | Value |
+| --- | --- |
+| Language | Solidity |
+| Compiler version | `v0.8.24+commit.e11b9ed9` |
+| EVM version | `paris` |
+| Optimization | Disabled |
+| Optimizer runs | 200 (inactive when optimization is disabled) |
+| Verification format | Solidity Standard JSON Input |
+
 ## Production contracts
 
 ### EntitlementRegistry.sol
@@ -19,6 +30,8 @@ Permanently locked registry containing 265 unresolved entitlement candidates req
 ### Rightful.sol
 
 **Contract address:** `0x5d767A32e1d9EBDf5a6C016c185b1931AAd392d2`
+
+**Status:** Verified — exact match. [View verified contract](https://explorer.east.bdag-us.org/address/0x5d767A32e1d9EBDf5a6C016c185b1931AAd392d2?tab=contract).
 
 ERC-20 utility token with a maximum supply of 150 billion RTFL. Independent issuance limits of 100 billion for Rights and 50 billion for conversion. Minting authorities are permanently locked.
 
