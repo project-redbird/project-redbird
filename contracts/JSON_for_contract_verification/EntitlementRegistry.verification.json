@@ -1,0 +1,25 @@
+{
+  "language": "Solidity",
+  "sources": {
+    "EntitlementRegistry.sol": {
+      "content": "\r\n // SPDX-License-Identifier: MIT\r\npragma solidity ^0.8.24;\r\n\r\ncontract EntitlementRegistry {\r\n\r\n    address public immutable administrator;\r\n    bool public registryLocked;\r\n\r\n    uint256 public walletCount;\r\n    uint256 public recordCount;\r\n    uint256 public totalRights;\r\n\r\n    struct Record {\r\n        address wallet;\r\n        uint8 vc;\r\n        uint32 batch;\r\n        uint256 allocation0;\r\n        uint256 allocation1;\r\n        uint256 bonus;\r\n        uint256[4] claims;\r\n    }\r\n\r\n    mapping(address => Record[]) private records;\r\n    mapping(address => uint256) private walletRights;\r\n    mapping(bytes32 => bool) private registeredPackages;\r\n\r\n    event RecordAdded(\r\n        address indexed wallet,\r\n        uint8 vc,\r\n        uint32 batch,\r\n        uint256 rights\r\n    );\r\n\r\n    event RegistryLocked(\r\n        uint256 wallets,\r\n        uint256 records,\r\n        uint256 rights\r\n    );\r\n\r\n    constructor() {\r\n        administrator = msg.sender;\r\n    }\r\n\r\n    modifier onlyAdministrator() {\r\n        require(\r\n            msg.sender == administrator,\r\n            \"Not administrator\"\r\n        );\r\n        _;\r\n    }\r\n\r\n    modifier unlocked() {\r\n        require(!registryLocked, \"Registry locked\");\r\n        _;\r\n    }\r\n\r\n    function addRecords(\r\n        Record[] calldata newRecords\r\n    ) external onlyAdministrator unlocked {\r\n\r\n        for (uint256 i = 0; i < newRecords.length; i++) {\r\n\r\n            Record calldata r = newRecords[i];\r\n\r\n            require(r.wallet != address(0), \"Invalid wallet\");\r\n            require(r.vc >= 1 && r.vc <= 3, \"Invalid VC\");\r\n\r\n            bytes32 packageId = keccak256(\r\n                abi.encode(\r\n                    r.wallet,\r\n                    r.vc,\r\n                    r.batch,\r\n                    r.allocation0,\r\n                    r.allocation1,\r\n                    r.bonus\r\n                )\r\n            );\r\n\r\n            require(\r\n                !registeredPackages[packageId],\r\n                \"Duplicate package\"\r\n            );\r\n\r\n            uint256 claimed;\r\n\r\n            for (uint256 j = 0; j < 4; j++) {\r\n                claimed += r.claims[j];\r\n            }\r\n\r\n            uint256 allocated =\r\n                r.allocation0 +\r\n                r.allocation1 +\r\n                r.bonus;\r\n\r\n            require(\r\n                claimed <= allocated,\r\n                \"Claims exceed allocation\"\r\n            );\r\n\r\n            uint256 rights = allocated - claimed;\r\n\r\n            if (records[r.wallet].length == 0) {\r\n                walletCount++;\r\n            }\r\n\r\n            registeredPackages[packageId] = true;\r\n            records[r.wallet].push(r);\r\n\r\n            walletRights[r.wallet] += rights;\r\n            totalRights += rights;\r\n            recordCount++;\r\n\r\n            emit RecordAdded(\r\n                r.wallet,\r\n                r.vc,\r\n                r.batch,\r\n                rights\r\n            );\r\n        }\r\n    }\r\n\r\n    function getRecords(\r\n        address wallet\r\n    ) external view returns (Record[] memory) {\r\n        return records[wallet];\r\n    }\r\n\r\n    function getRights(\r\n        address wallet\r\n    ) external view returns (uint256) {\r\n        return walletRights[wallet];\r\n    }\r\n\r\n    function getRecordCount(\r\n        address wallet\r\n    ) external view returns (uint256) {\r\n        return records[wallet].length;\r\n    }\r\n\r\n    function lockRegistry()\r\n        external\r\n        onlyAdministrator\r\n        unlocked\r\n    {\r\n        registryLocked = true;\r\n\r\n        emit RegistryLocked(\r\n            walletCount,\r\n            recordCount,\r\n            totalRights\r\n        );\r\n    }\r\n}\r\n"
+    }
+  },
+  "settings": {
+    "optimizer": {
+      "enabled": false,
+      "runs": 200
+    },
+    "evmVersion": "paris",
+    "outputSelection": {
+      "*": {
+        "*": [
+          "abi",
+          "evm.bytecode",
+          "evm.deployedBytecode",
+          "metadata"
+        ]
+      }
+    }
+  }
+}

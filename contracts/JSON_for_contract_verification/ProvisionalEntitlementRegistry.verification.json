@@ -1,0 +1,25 @@
+{
+  "language": "Solidity",
+  "sources": {
+    "ProvisionalEntitlementRegistry.sol": {
+      "content": "// SPDX-License-Identifier: MIT\r\npragma solidity 0.8.24;\r\n/// @notice Candidate registry only. No minting or approval authority in this version.\r\ncontract ProvisionalEntitlementRegistry {\r\n    address public immutable administrator;\r\n    bool public registryLocked;\r\n    uint256 public recordCount;\r\n    struct Record { bytes32 id; address original; address replacement; bool amountKnown; uint256 candidateWei; }\r\n    mapping(bytes32 => Record) private records;\r\n    mapping(address => bytes32[]) private walletIds;\r\n    event CandidateAdded(bytes32 indexed id, address indexed original, address indexed replacement);\r\n    event RegistryLocked(uint256 count);\r\n    constructor() { administrator = msg.sender; }\r\n    function addRecords(Record[] calldata batch) external {\r\n        require(msg.sender == administrator && !registryLocked, \"Import unavailable\");\r\n        for (uint256 i; i < batch.length; ++i) {\r\n            Record calldata r = batch[i];\r\n            require(r.id != bytes32(0) && records[r.id].original == address(0), \"Duplicate or invalid ID\");\r\n            require(r.original != address(0), \"Invalid wallet\");\r\n            require(r.amountKnown ? r.replacement == address(0) : (r.replacement != address(0) && r.replacement != r.original && r.candidateWei == 0), \"Invalid candidate\");\r\n            records[r.id] = r;\r\n            walletIds[r.original].push(r.id);\r\n            if (r.replacement != address(0)) walletIds[r.replacement].push(r.id);\r\n            ++recordCount;\r\n            emit CandidateAdded(r.id, r.original, r.replacement);\r\n        }\r\n    }\r\n    function getRecord(bytes32 id) external view returns (Record memory) { return records[id]; }\r\n    function getIds(address wallet) external view returns (bytes32[] memory) { return walletIds[wallet]; }\r\n    function lockRegistry() external {\r\n        require(msg.sender == administrator && !registryLocked && recordCount == 265, \"Cannot lock\");\r\n        registryLocked = true; emit RegistryLocked(recordCount);\r\n    }\r\n}\r\n"
+    }
+  },
+  "settings": {
+    "optimizer": {
+      "enabled": false,
+      "runs": 200
+    },
+    "evmVersion": "paris",
+    "outputSelection": {
+      "*": {
+        "*": [
+          "abi",
+          "evm.bytecode",
+          "evm.deployedBytecode",
+          "metadata"
+        ]
+      }
+    }
+  }
+}
