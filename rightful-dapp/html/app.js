@@ -52,16 +52,31 @@ function clearConnection(){
 }
 async function addToken(){try{if(!walletProvider||!CONFIG.token)throw Error('Connect wallet and configure token first');const raw=walletProvider;await identity((method,params)=>raw.request({method,params}));const token=ethers.getAddress(CONFIG.token);await withRpc(async p=>{const c=new ethers.Contract(token,tokenABI,p);if(await c.symbol()!==CONFIG.symbol||Number(await c.decimals())!==CONFIG.decimals)throw Error('Token metadata mismatch');});if(walletProvider!==raw)throw Error('Wallet changed; reconnect first');const ok=await raw.request({method:'wallet_watchAsset',params:{type:'ERC20',options:{address:token,symbol:CONFIG.symbol,decimals:CONFIG.decimals}}});$('tokenMessage').textContent=ok?'Wallet accepted token import.':'Token import not confirmed.';}catch(e){$('tokenMessage').textContent=msg(e)+' — use manual import if unsupported.';}}
 async function validate(){
- const w=lastWallet, e=explorerEntry();
- if(!w||!CONFIG.token||!e?.explorer){$('tokenMessage').textContent='Look up a wallet first; explorer unavailable.';return;}
- // Open the wallet-specific token holdings page directly, avoiding explorer API CORS and indexing failures.
- const url=e.explorer.replace(/\/$/,'')+'/token/'+encodeURIComponent(CONFIG.token)+'?tab=holders';
- const walletUrl=e.explorer.replace(/\/$/,'')+'/address/'+encodeURIComponent(w)+'?tab=tokens';
- window.open(walletUrl,'_blank','noopener,noreferrer');
- $('tokenMessage').replaceChildren(document.createTextNode('Find RTFL in this wallet’s explorer token holdings. '));
- link($('tokenMessage'),'Open wallet token holdings ↗',walletUrl);
- $('tokenMessage').append(document.createTextNode(' · '));
- link($('tokenMessage'),'RTFL token holders ↗',url);
+ const w=lastWallet, button=$('validate'), status=$('tokenMessage');
+ if(!w||!CONFIG.token){status.textContent='Look up a wallet first; explorer unavailable.';return;}
+ button.disabled=true;
+ status.textContent='Checking explorer freshness…';
+ const tab=window.open('about:blank','_blank');
+ if(tab)tab.opener=null;
+ const east='https://explorer.east.bdag-us.org', phantom='https://phantom.bdagexplorer.com';
+ async function height(url,extract){
+  try{const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('HTTP '+r.status);const h=Number(extract(await r.json()));return Number.isSafeInteger(h)&&h>0?h:null;}catch{return null;}
+ }
+ try{
+  const heights=await Promise.all([height(east+'/api/v2/blocks?type=block',j=>j.items[0].height),height(phantom+'/api/evm/stats',j=>j.highest_indexed_block)]);
+  const ages=await withRpc(async p=>{
+   const latest=await p.getBlock('latest');if(!latest||Date.now()/1000-latest.timestamp>=60)throw Error('RPC tip stale');
+   return Promise.all(heights.map(async h=>{if(h===null||h>latest.number)return Infinity;try{const b=await p.getBlock(h);return b?Math.max(0,Date.now()/1000-b.timestamp):Infinity;}catch{return Infinity;}}));
+  });
+  if(lastWallet!==w){tab?.close();return;}
+  const i=ages[0]<=ages[1]?0:1;
+  if(ages[i]>=60){tab?.close();status.textContent='Check later. Explorers are behind.';return;}
+  const url=(i===0?east:phantom)+'/address/'+encodeURIComponent(w)+(i===0?'?tab=tokens':'');
+  status.textContent=i===1?'Remember to click the Tokens tab in the explorer to see RTFL.':'Find RTFL in this wallet’s explorer token holdings.';
+  if(tab&&!tab.closed)tab.location.replace(url);
+  status.append(document.createTextNode(' '));link(status,'Open explorer ↗',url);
+ }catch(e){tab?.close();if(lastWallet===w)status.textContent='Check later. Explorers are behind.';}
+ finally{button.disabled=!lastWallet||!CONFIG.token;}
 }
 $('lookup').onsubmit=lookup;$('connect').onclick=()=>connect(false);$('wc').onclick=()=>connect(true);$('disconnect').onclick=async()=>{
  if(busy||connecting||disconnecting)return;
