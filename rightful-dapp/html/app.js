@@ -52,16 +52,15 @@ function clearConnection(){
 }
 async function addToken(){try{if(!walletProvider||!CONFIG.token)throw Error('Connect wallet and configure token first');const raw=walletProvider;await identity((method,params)=>raw.request({method,params}));const token=ethers.getAddress(CONFIG.token);await withRpc(async p=>{const c=new ethers.Contract(token,tokenABI,p);if(await c.symbol()!==CONFIG.symbol||Number(await c.decimals())!==CONFIG.decimals)throw Error('Token metadata mismatch');});if(walletProvider!==raw)throw Error('Wallet changed; reconnect first');const ok=await raw.request({method:'wallet_watchAsset',params:{type:'ERC20',options:{address:token,symbol:CONFIG.symbol,decimals:CONFIG.decimals}}});$('tokenMessage').textContent=ok?'Wallet accepted token import.':'Token import not confirmed.';}catch(e){$('tokenMessage').textContent=msg(e)+' — use manual import if unsupported.';}}
 async function validate(){
- const w=lastWallet, e=explorerEntry();
- if(!w||!CONFIG.token||!e?.explorer){$('tokenMessage').textContent='Look up a wallet first; explorer unavailable.';return;}
- // Open the wallet-specific token holdings page directly, avoiding explorer API CORS and indexing failures.
- const url=e.explorer.replace(/\/$/,'')+'/token/'+encodeURIComponent(CONFIG.token)+'?tab=holders';
- const walletUrl=e.explorer.replace(/\/$/,'')+'/address/'+encodeURIComponent(w)+'?tab=tokens';
- window.open(walletUrl,'_blank','noopener,noreferrer');
- $('tokenMessage').replaceChildren(document.createTextNode('Find RTFL in this wallet’s explorer token holdings. '));
- link($('tokenMessage'),'Open wallet token holdings ↗',walletUrl);
+ const w=lastWallet;
+ if(!w||!CONFIG.token){$('tokenMessage').textContent='Look up a wallet first.';return;}
+ const east='https://explorer.east.bdag-us.org/address/'+encodeURIComponent(w)+'?tab=tokens';
+ const phantom='https://phantom.bdagexplorer.com/address/'+encodeURIComponent(w);
+ window.open(east,'_blank','noopener,noreferrer');
+ $('tokenMessage').replaceChildren();
+ link($('tokenMessage'),'East — wallet tokens ↗',east);
  $('tokenMessage').append(document.createTextNode(' · '));
- link($('tokenMessage'),'RTFL token holders ↗',url);
+ link($('tokenMessage'),'Phantom — select Tokens tab ↗',phantom);
 }
 $('lookup').onsubmit=lookup;$('connect').onclick=()=>connect(false);$('wc').onclick=()=>connect(true);$('disconnect').onclick=async()=>{
  if(busy||connecting||disconnecting)return;
@@ -106,7 +105,7 @@ $('mintButton').onclick=async()=>{
   if($('sponsored').checked){
    if(!CONFIG.sponsorUrl)throw Error('Sponsor URL not configured');
    const nonce=await minter.nonces(w),deadline=BigInt(Math.floor(Date.now()/1000)+300);
-   $('mintStatus').textContent='Sign your mint authorization. Gas paid by Project Redbird.';
+   $('mintStatus').textContent='Sign your mint authorization. Gas paid by ';link($('mintStatus'),'Project Redbird','whitepaper.html');$('mintStatus').append('.');
    const signature=await signer.signTypedData({name:'Rightful Rights Minter',version:'1',chainId:1404,verifyingContract:CONFIG.minter},{Claim:[{name:'wallet',type:'address'},{name:'amount',type:'uint256'},{name:'nonce',type:'uint256'},{name:'deadline',type:'uint256'}]},{wallet:w,amount,nonce,deadline});
    submitted=true;
    $('mintStatus').textContent='Submitting sponsored mint and waiting for confirmation…';
