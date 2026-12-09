@@ -52,15 +52,16 @@ function clearConnection(){
 }
 async function addToken(){try{if(!walletProvider||!CONFIG.token)throw Error('Connect wallet and configure token first');const raw=walletProvider;await identity((method,params)=>raw.request({method,params}));const token=ethers.getAddress(CONFIG.token);await withRpc(async p=>{const c=new ethers.Contract(token,tokenABI,p);if(await c.symbol()!==CONFIG.symbol||Number(await c.decimals())!==CONFIG.decimals)throw Error('Token metadata mismatch');});if(walletProvider!==raw)throw Error('Wallet changed; reconnect first');const ok=await raw.request({method:'wallet_watchAsset',params:{type:'ERC20',options:{address:token,symbol:CONFIG.symbol,decimals:CONFIG.decimals}}});$('tokenMessage').textContent=ok?'Wallet accepted token import.':'Token import not confirmed.';}catch(e){$('tokenMessage').textContent=msg(e)+' — use manual import if unsupported.';}}
 async function validate(){
- const w=lastWallet;
- if(!w||!CONFIG.token){$('tokenMessage').textContent='Look up a wallet first.';return;}
- const east='https://explorer.east.bdag-us.org/address/'+encodeURIComponent(w)+'?tab=tokens';
- const phantom='https://phantom.bdagexplorer.com/address/'+encodeURIComponent(w);
- window.open(east,'_blank','noopener,noreferrer');
- $('tokenMessage').replaceChildren();
- link($('tokenMessage'),'East — wallet tokens ↗',east);
+ const w=lastWallet, e=explorerEntry();
+ if(!w||!CONFIG.token||!e?.explorer){$('tokenMessage').textContent='Look up a wallet first; explorer unavailable.';return;}
+ // Open the wallet-specific token holdings page directly, avoiding explorer API CORS and indexing failures.
+ const url=e.explorer.replace(/\/$/,'')+'/token/'+encodeURIComponent(CONFIG.token)+'?tab=holders';
+ const walletUrl=e.explorer.replace(/\/$/,'')+'/address/'+encodeURIComponent(w)+'?tab=tokens';
+ window.open(walletUrl,'_blank','noopener,noreferrer');
+ $('tokenMessage').replaceChildren(document.createTextNode('Find RTFL in this wallet’s explorer token holdings. '));
+ link($('tokenMessage'),'Open wallet token holdings ↗',walletUrl);
  $('tokenMessage').append(document.createTextNode(' · '));
- link($('tokenMessage'),'Phantom — select Tokens tab ↗',phantom);
+ link($('tokenMessage'),'RTFL token holders ↗',url);
 }
 $('lookup').onsubmit=lookup;$('connect').onclick=()=>connect(false);$('wc').onclick=()=>connect(true);$('disconnect').onclick=async()=>{
  if(busy||connecting||disconnecting)return;
