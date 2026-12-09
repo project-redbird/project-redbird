@@ -1,3 +1,3 @@
 name,url,enabled,type,address_path,tx_path,height_api
-East,https://explorer.east.bdag-us.org,TRUE,blockscout,/address/{address}?tab=tokens,/tx/{hash},/api/v2/blocks?type=block
+East,https://explorer.east.bdag-us.org,FALSE,blockscout,/address/{address}?tab=tokens,/tx/{hash},/api/v2/blocks?type=block
 Phantom,https://phantom.bdagexplorer.com,TRUE,phantom,/address/{address},,/api/evm/stats
