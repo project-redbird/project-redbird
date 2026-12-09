@@ -111,9 +111,9 @@ const projectId =
   window.REOWN_PROJECT_ID ||
   (typeof REOWN_PROJECT_ID !== "undefined" ? REOWN_PROJECT_ID : "");
 
-const selectedRpcUrl =
-  window.RightfulRPC?.getSelectedUrl?.() ||
-  "https://rpc.community.bdag-us.org";
+await window.RightfulRPC.ready();
+const selectedRpcUrl = window.RightfulRPC.getSelectedUrl();
+if(!selectedRpcUrl)throw Error("No enabled RPC");
 
 diag("RPC CONFIG", { rpcUrl: selectedRpcUrl });
 

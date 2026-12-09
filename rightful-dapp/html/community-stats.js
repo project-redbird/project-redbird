@@ -1,20 +1,15 @@
 (() => {
   const el = id => document.getElementById(id);
   const fmt = n => { const t = (n + 50000000000000000n)/100000000000000000n; return (t/10n).toLocaleString('en-US')+'.'+t%10n; };
-  const rpc = 'https://rpc.community.bdag-us.org';
-  const explorer = 'https://explorer.east.bdag-us.org';
   let running = false;
   el('communityUnclaimed').textContent='99,071,051,803.9';
   el('communityNote').textContent='Fixed historical total includes known provisional entitlements. Minting does not reduce this total.';
   async function chainStats(){
-    await identity((m,a)=>request(rpc,m,a));
-    const p=new ethers.JsonRpcProvider(rpc,1404,{staticNetwork:true,batchMaxCount:1});
-    try{
-      const token=new ethers.Contract(CONFIG.token,['function totalSupply() view returns(uint256)'],p);
-      el('communityMinted').textContent=fmt(await token.totalSupply());
-    }finally{p.destroy();}
+    const value=await withRpc(p=>new ethers.Contract(CONFIG.token,['function totalSupply() view returns(uint256)'],p).totalSupply());
+    el('communityMinted').textContent=fmt(value);
   }
   async function mintedWallets(){
+    await loadNetwork();const explorer=explorers.find(e=>e.type==='blockscout')?.url;if(!explorer)throw Error('No enabled transfer-index explorer');
     const wallets=new Set(), seen=new Set();
     const base=explorer+'/api/v2/tokens/'+encodeURIComponent(CONFIG.token)+'/transfers';
     let params=new URLSearchParams();

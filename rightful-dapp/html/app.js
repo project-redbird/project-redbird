@@ -10,8 +10,8 @@ function mintTransactionStatus(prefix,hash,suffix=''){
  const el=$('mintStatus');
  el.replaceChildren(document.createTextNode(prefix));
  if(/^0x[0-9a-fA-F]{64}$/.test(hash)){
-  link(el,hash,'https://explorer.east.bdag-us.org/tx/'+hash);
-  el.lastChild.style.overflowWrap='anywhere';
+  const url=explorerLink('txPath',hash);if(url)link(el,hash,url);else el.append(document.createTextNode(hash));
+  if(el.lastChild.style)el.lastChild.style.overflowWrap='anywhere';
  }else el.append(document.createTextNode(hash));
  el.append(document.createTextNode(suffix));
 }
@@ -58,21 +58,22 @@ async function validate(){
  status.textContent='Checking explorer freshness…';
  const tab=window.open('about:blank','_blank');
  if(tab)tab.opener=null;
- const east='https://explorer.east.bdag-us.org', phantom='https://phantom.bdagexplorer.com';
+
  async function height(url,extract){
   try{const r=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error('HTTP '+r.status);const h=Number(extract(await r.json()));return Number.isSafeInteger(h)&&h>0?h:null;}catch{return null;}
  }
  try{
-  const heights=await Promise.all([height(east+'/api/v2/blocks?type=block',j=>j.items[0].height),height(phantom+'/api/evm/stats',j=>j.highest_indexed_block)]);
+  await loadNetwork();const candidates=[...explorers];if(!candidates.length)throw Error('No enabled explorers');
+  const heights=await Promise.all(candidates.map(e=>height(e.url+e.heightApi,j=>e.type==='blockscout'?j.items[0].height:e.type==='phantom'?j.highest_indexed_block:null)));
   const ages=await withRpc(async p=>{
    const latest=await p.getBlock('latest');if(!latest||Date.now()/1000-latest.timestamp>=60)throw Error('RPC tip stale');
    return Promise.all(heights.map(async h=>{if(h===null||h>latest.number)return Infinity;try{const b=await p.getBlock(h);return b?Math.max(0,Date.now()/1000-b.timestamp):Infinity;}catch{return Infinity;}}));
   });
   if(lastWallet!==w){tab?.close();return;}
-  const i=ages[0]<=ages[1]?0:1;
+  const i=ages.reduce((best,age,i)=>age<ages[best]?i:best,0);
   if(ages[i]>=60){tab?.close();status.textContent='Check later. Explorers are behind.';return;}
-  const url=(i===0?east:phantom)+'/address/'+encodeURIComponent(w)+(i===0?'?tab=tokens':'');
-  status.textContent=i===1?'Remember to click the Tokens tab in the explorer to see RTFL.':'Find RTFL in this wallet’s explorer token holdings.';
+  const chosen=candidates[i];const url=chosen.url+chosen.addressPath.replace('{address}',encodeURIComponent(w));
+  status.textContent=chosen.type==='phantom'?'Remember to click the Tokens tab in the explorer to see RTFL.':'Find RTFL in this wallet’s explorer token holdings.';
   if(tab&&!tab.closed)tab.location.replace(url);
   status.append(document.createTextNode(' '));link(status,'Open explorer ↗',url);
  }catch(e){tab?.close();if(lastWallet===w)status.textContent='Check later. Explorers are behind.';}
@@ -98,7 +99,7 @@ $('lookup').onsubmit=lookup;$('connect').onclick=()=>connect(false);$('wc').oncl
   if(warning)$('walletStatus').textContent=warning;
  }
 };$('addToken').onclick=addToken;$('copyToken').onclick=async()=>{try{await navigator.clipboard.writeText(CONFIG.token);$('tokenMessage').textContent='Address copied.';}catch(e){$('tokenMessage').textContent=CONFIG.token;}};$('validate').onclick=validate;$('check').onclick=async()=>{try{await withRpc(p=>p.getBlockNumber());}catch(e){$('status').textContent=msg(e);}};
-(async()=>{try{await initNetwork();$('copyToken').disabled=!CONFIG.token;$('tokenStatus').textContent='';await withRpc(p=>p.getBlockNumber());}catch(e){$('status').textContent=msg(e);}})();
+(async()=>{try{await loadNetwork();$('copyToken').disabled=!CONFIG.token;$('tokenStatus').textContent='';await withRpc(p=>p.getBlockNumber());}catch(e){$('status').textContent=msg(e);}})();
 
 // Direct minting only. Never retry a transaction automatically across RPCs.
 $('mintButton').onclick=async()=>{
