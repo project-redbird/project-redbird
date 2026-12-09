@@ -106,7 +106,7 @@ $('mintButton').onclick=async()=>{
   if($('sponsored').checked){
    if(!CONFIG.sponsorUrl)throw Error('Sponsor URL not configured');
    const nonce=await minter.nonces(w),deadline=BigInt(Math.floor(Date.now()/1000)+300);
-   $('mintStatus').textContent='Sign your mint authorization. No BDAG gas required.';
+   $('mintStatus').textContent='Sign your mint authorization. Gas paid by Project Redbird.';
    const signature=await signer.signTypedData({name:'Rightful Rights Minter',version:'1',chainId:1404,verifyingContract:CONFIG.minter},{Claim:[{name:'wallet',type:'address'},{name:'amount',type:'uint256'},{name:'nonce',type:'uint256'},{name:'deadline',type:'uint256'}]},{wallet:w,amount,nonce,deadline});
    submitted=true;
    $('mintStatus').textContent='Submitting sponsored mint and waiting for confirmation…';
