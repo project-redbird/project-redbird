@@ -27,7 +27,7 @@ async function lookup(ev){ev?.preventDefault();if(busy||(ev&&(connected||connect
 let connecting=false, disconnecting=false, detachWallet=()=>{};
 let walletChain='', readingRights=false;
 function renderWalletStatus(){
- const base=connected?'Connected: '+connected+(walletChain?' / chain '+walletChain:''):disconnecting?'Disconnecting wallet…':connecting?'Connecting wallet…':'Not connected';
+ const base=connected?'Connected: '+connected+(walletChain?' / chain '+walletChain:''):disconnecting?'Disconnecting wallet…':connecting?'Waiting on wallet connection. Be sure to click "connect" in your wallet app.':'Not connected';
  $('walletStatus').textContent=base+(readingRights?' — Reading blockchain…':'');
 }
 // Reown's independent session state is diagnostic, not the dApp connection state.
