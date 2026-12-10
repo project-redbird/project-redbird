@@ -85,7 +85,7 @@ function diag(label, value) {
 
 function setReownState(text) {
   const element = document.getElementById("reownState");
-  if (element) element.textContent = text;
+  if (element) { element.hidden = true; element.textContent = text; }
 }
 
 function clearDiagnostics() {
