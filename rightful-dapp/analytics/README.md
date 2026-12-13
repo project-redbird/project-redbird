@@ -2,14 +2,15 @@
 
 Project Redbird — Rightful (RTFL) dApp
 
-Updated: 11-Dec-2026
+Updated: 13-Dec-2026
 
 ## Website links
 
 | Location | URL |
 | --- | --- |
 | Bookmark for testing updates | https://rightful.cc/?admin |
-| CMC, X, Telegram, GitHub and normal visitors | https://rightful.cc/ |
+| CMC profile and posts | https://rtfl.cc |
+| X, Telegram, GitHub and normal visitors | https://rightful.cc/ |
 
 ## Admin mode
 
@@ -21,7 +22,7 @@ The `admin` URL parameter is an analytics classification, not a login or access 
 
 ## Traffic attribution
 
-Traffic sources use the browser-reported referring hostname, or `direct/unknown` when unavailable. CMC may suppress referrers. No public URL tags are needed. Historical source/campaign columns are retained in the database and CSV.
+Cloudflare redirects rtfl.cc and www.rtfl.cc (302) to https://rightful.cc/?source=cmc. The browser records the CMC source for the tab session, and reports label these visits CMC. Other traffic uses the browser-reported referring hostname or `direct/unknown`. Reserve rtfl.cc for CMC: any visitor using it will be attributed to CMC. The source tag is attribution, not proof of origin. Historical source/campaign columns remain in the database and CSV.
 
 ## Dashboard
 
@@ -72,8 +73,14 @@ Commit and push changes, then deploy the analytics service before the frontend s
 2. Refresh the dashboard and verify admin totals increase while normal counts exclude the test events.
 3. Uncheck **Exclude admin activity** and verify those events appear in the report and CSV.
 4. In a fresh non-admin tab, open a link from Telegram or X and check the reported referring hostname. This test counts as public traffic.
-5. Return to the testing bookmark for subsequent reviews.
+5. In a fresh non-admin tab, visit https://rtfl.cc and verify CMC appears in the dashboard. This counts as public traffic.
+6. Return to the testing bookmark for subsequent reviews.
 
 Historical testing events cannot be reliably reclassified without identifying their session IDs. The admin filter applies to newly classified events; it does not automatically clean up earlier statistics.
 
-This README documents the admin/time-range update package dated 11-Dec-2026. Live deployment and migration results should be verified separately.
+This README documents the admin/time-range and CMC attribution updates. Live deployment and migration results should be verified separately.
+
+
+### Last event activity
+
+The Event counts table includes a **Last** column (hours:minutes elapsed since the latest matching event, calculated at report generation). It respects the selected time range and admin exclusion. Refresh to update the elapsed times.
