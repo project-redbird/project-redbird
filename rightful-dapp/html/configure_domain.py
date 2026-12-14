@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--domain', required=True, choices=['rightful-us.cc', 'rightful.cc', 'rightful-rtfl.onrender.com'])
+parser.add_argument('--domain', required=True, choices=['rightful-us.cc', 'rightful.cc', 'rightful-rtfl.onrender.com', 'rightful-rtfl.cc'])
 args = parser.parse_args()
 path = Path(__file__).resolve().with_name('index.html')
 original = path.read_bytes()
