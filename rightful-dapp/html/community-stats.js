@@ -8,30 +8,24 @@
     const value=await withRpc(p=>new ethers.Contract(CONFIG.token,['function totalSupply() view returns(uint256)'],p).totalSupply());
     el('communityMinted').textContent=fmt(value);
   }
-  async function mintedWallets(){
-    await loadNetwork();const explorer=explorers.find(e=>e.type==='blockscout')?.url;if(!explorer)throw Error('No enabled transfer-index explorer');
-    const wallets=new Set(), seen=new Set();
-    const base=explorer+'/api/v2/tokens/'+encodeURIComponent(CONFIG.token)+'/transfers';
-    let params=new URLSearchParams();
-    do {
-      const key=params.toString(); if(seen.has(key))throw Error('Repeated explorer page'); seen.add(key);
-      const r=await fetch(base+(key?'?'+key:''),{cache:'no-store',signal:AbortSignal.timeout(15000)});
-      if(!r.ok)throw Error('Explorer HTTP '+r.status);
-      const j=await r.json(); if(!Array.isArray(j.items))throw Error('Invalid transfer response');
-      for(const t of j.items){
-        const from=t.from?.hash, to=t.to?.hash;
-        if(typeof from!=='string'||typeof to!=='string')throw Error('Missing transfer address');
-        if(from.toLowerCase()===ethers.ZeroAddress && to.toLowerCase()!==ethers.ZeroAddress && BigInt(t.total?.value??'0')>0n)wallets.add(to.toLowerCase());
-      }
-      params=j.next_page_params?new URLSearchParams(j.next_page_params):null;
-    }while(params);
-    el('communityWallets').textContent=wallets.size.toLocaleString('en-US');
+  async function holdingWallets(){
+    await loadNetwork();
+    const explorer=explorers.find(e=>e.type==='phantom')?.url;
+    if(!explorer)throw Error('No enabled Phantom explorer');
+    const r=await fetch(explorer+'/api/evm/address/'+encodeURIComponent(CONFIG.token.toLowerCase())+'?limit=1',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+    if(!r.ok)throw Error('Explorer HTTP '+r.status);
+    const j=await r.json();
+    const raw=j.contract?.token_holders;
+    if(!(typeof raw==='number'||(typeof raw==='string'&&/^\d+$/.test(raw))))throw Error('Missing holder count');
+    const count=Number(raw);
+    if(!Number.isSafeInteger(count)||count<0)throw Error('Invalid holder count');
+    el('communityWallets').textContent=count.toLocaleString('en-US');
   }
   async function refresh(){
     if(running)return;running=true;
     try{await Promise.allSettled([
       chainStats().catch(()=>{el('communityMinted').textContent='Unavailable';}),
-      mintedWallets().catch(()=>{el('communityWallets').textContent='Unavailable';})
+      holdingWallets().catch(()=>{el('communityWallets').textContent='Unavailable';})
     ]);}finally{running=false;}
   }
   refresh();setInterval(refresh,60000); window.addEventListener("rtfl-minted",refresh);
