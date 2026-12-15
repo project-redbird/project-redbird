@@ -95,10 +95,10 @@ async function validate(){
    return Promise.all(heights.map(async h=>{if(h===null||h>latest.number)return Infinity;try{const b=await p.getBlock(h);return b?Math.max(0,Date.now()/1000-b.timestamp):Infinity;}catch{return Infinity;}}));
   });
   if(lastWallet!==w){tab?.close();return;}
-  const i=ages.reduce((best,age,i)=>age<ages[best]?i:best,0);
-  if(ages[i]>=60){tab?.close();status.textContent='Check later. Explorers are behind.';return;}
+  const i=ages.findIndex(age=>age<60);
+  if(i===-1){tab?.close();status.textContent='Check later. Explorers are behind.';return;}
   const chosen=candidates[i];const url=chosen.url+chosen.addressPath.replace('{address}',encodeURIComponent(w));
-  status.textContent=chosen.type==='phantom'?'Remember to click the Tokens tab in the explorer to see RTFL.':'Find RTFL in this wallet’s explorer token holdings.';
+  status.textContent='Find RTFL in this wallet’s explorer token holdings.';
   if(tab&&!tab.closed)tab.location.replace(url);
   status.append(document.createTextNode(' '));link(status,'Open explorer ↗',url);
  }catch(e){tab?.close();if(lastWallet===w)status.textContent='Check later. Explorers are behind.';}
