@@ -46,6 +46,14 @@ function renderWalletStatus(){
 // Reown's independent session state is diagnostic, not the dApp connection state.
 if($('reownState'))$('reownState').hidden=true;
 
+// Highlight only while a wallet approval request is outstanding.
+async function awaitWalletApproval(reminderId,request){
+ const reminder=$(reminderId);
+ reminder?.classList.add('wallet-approval-pending');
+ try{return await request();}
+ finally{reminder?.classList.remove('wallet-approval-pending');}
+}
+
 async function connect(useWC){
  if(connecting||disconnecting||busy)return;
  connecting=true; $('connect').disabled=$('wc').disabled=true;
@@ -53,8 +61,10 @@ async function connect(useWC){
  $('status').textContent='';renderWalletStatus();
  let provider;
  try{
-  if(useWC){if(!REOWN_PROJECT_ID)throw Error('Set the public Reown project ID in config.js first.');await import('./walletconnect.js');provider=await window.RightfulWalletConnect.connect();}
-  else{provider=window.ethereum;if(!provider)throw Error('No browser wallet detected. Use WalletConnect.');await provider.request({method:'eth_requestAccounts'});}
+  await awaitWalletApproval('connectReminder',async()=>{
+   if(useWC){if(!REOWN_PROJECT_ID)throw Error('Set the public Reown project ID in config.js first.');await import('./walletconnect.js');provider=await window.RightfulWalletConnect.connect();}
+   else{provider=window.ethereum;if(!provider)throw Error('No browser wallet detected. Use WalletConnect.');await provider.request({method:'eth_requestAccounts'});}
+  });
   if(!provider||typeof provider.request!=='function')throw Error('Wallet connection was not completed. Please reconnect.');
   const accounts=await provider.request({method:'eth_accounts'});
   if(!accounts?.length)throw Error('No connected account');
@@ -71,11 +81,11 @@ async function connect(useWC){
 function clearConnection(){
  connectionGeneration++;
  const detach=detachWallet;detachWallet=()=>{};walletProvider=null;connected='';walletChain='';wc=false;lastWallet='';
- $('validate').disabled=true;$('tokenStatus').textContent='';$('tokenMessage').textContent='';
+ $('validate').disabled=true;$('tokenStatus').textContent='';$('tokenMessage').textContent='';$('walletTokenMessage').textContent='';
  try{detach();}catch{}
  $('read').disabled=busy||connecting||disconnecting;resetMint();renderWalletStatus();$('disconnect').disabled=true;$('addToken').disabled=true;
 }
-async function addToken(){try{if(!walletProvider||!CONFIG.token)throw Error('Connect wallet and configure token first');const raw=walletProvider;await identity((method,params)=>raw.request({method,params}));const token=ethers.getAddress(CONFIG.token);await withRpc(async p=>{const c=new ethers.Contract(token,tokenABI,p);if(await c.symbol()!==CONFIG.symbol||Number(await c.decimals())!==CONFIG.decimals)throw Error('Token metadata mismatch');});if(walletProvider!==raw)throw Error('Wallet changed; reconnect first');const ok=await raw.request({method:'wallet_watchAsset',params:{type:'ERC20',options:{address:token,symbol:CONFIG.symbol,decimals:CONFIG.decimals}}});$('tokenMessage').textContent=ok?'Wallet accepted token import.':'Token import not confirmed.';}catch(e){$('tokenMessage').textContent=msg(e)+' — use manual import if unsupported.';}}
+async function addToken(){try{if(!walletProvider||!CONFIG.token)throw Error('Connect wallet and configure token first');const raw=walletProvider;await identity((method,params)=>raw.request({method,params}));const token=ethers.getAddress(CONFIG.token);await withRpc(async p=>{const c=new ethers.Contract(token,tokenABI,p);if(await c.symbol()!==CONFIG.symbol||Number(await c.decimals())!==CONFIG.decimals)throw Error('Token metadata mismatch');});if(walletProvider!==raw)throw Error('Wallet changed; reconnect first');$('walletTokenMessage').textContent='Waiting for wallet approval. Review and approve the RTFL token import in your wallet.';const ok=await raw.request({method:'wallet_watchAsset',params:{type:'ERC20',options:{address:token,symbol:CONFIG.symbol,decimals:CONFIG.decimals}}});$('walletTokenMessage').textContent=ok?'Wallet accepted token import.':'Token import not confirmed.';}catch(e){$('walletTokenMessage').textContent=msg(e)+' — use manual import if unsupported.';}}
 async function validate(){
  const w=lastWallet, button=$('validate'), status=$('tokenMessage');
  if(!w||!CONFIG.token){status.textContent='Look up a wallet first; explorer unavailable.';return;}
@@ -119,11 +129,11 @@ $('lookup').onsubmit=lookup;$('connect').onclick=()=>connect(false);$('wc').oncl
  finally{
   clearConnection(); disconnecting=false; wc=false; lastWallet='';renderWalletStatus();$('read').disabled=false;
   $('wallet').value=''; $('results').hidden=true; $('per').hidden=true;renderWalletStatus();
-  $('validate').disabled=true; $('tokenStatus').textContent=''; $('tokenMessage').textContent=''; $('status').textContent='';
+  $('validate').disabled=true; $('tokenStatus').textContent=''; $('tokenMessage').textContent=''; $('walletTokenMessage').textContent=''; $('status').textContent='';
   $('connect').disabled=false; $('wc').disabled=false;
   if(warning)$('status').textContent=warning;
  }
-};$('addToken').onclick=addToken;$('copyToken').onclick=async()=>{try{await navigator.clipboard.writeText(CONFIG.token);$('tokenMessage').textContent='Address copied.';}catch(e){$('tokenMessage').textContent=CONFIG.token;}};$('validate').onclick=validate;$('check').onclick=async()=>{try{await withRpc(p=>p.getBlockNumber());}catch(e){$('status').textContent=msg(e);}};
+};$('addToken').onclick=addToken;$('copyToken').onclick=async()=>{try{await navigator.clipboard.writeText(CONFIG.token);$('walletTokenMessage').textContent='Token contract address copied.';}catch(e){$('walletTokenMessage').textContent=CONFIG.token;}};$('validate').onclick=validate;$('check').onclick=async()=>{try{await withRpc(p=>p.getBlockNumber());}catch(e){$('status').textContent=msg(e);}};
 (async()=>{try{await loadNetwork();$('copyToken').disabled=!CONFIG.token;$('tokenStatus').textContent='';await withRpc(p=>p.getBlockNumber());}catch(e){$('status').textContent=msg(e);}})();
 
 // Mint diagnostics: fixed categories only; never send wallet addresses, signatures,
@@ -193,7 +203,7 @@ $('mintButton').onclick=async()=>{
    stage='signature';
    $('mintStatus').textContent='Waiting for your signature. Open your wallet app or browser wallet, review and approve the mint authorization. Gas paid by ';link($('mintStatus'),'Project Redbird','whitepaper.html');$('mintStatus').append('.');
    trackMint('mint_signature_requested');
-   const signature=await signer.signTypedData({name:'Rightful Rights Minter',version:'1',chainId:1404,verifyingContract:CONFIG.minter},{Claim:[{name:'wallet',type:'address'},{name:'amount',type:'uint256'},{name:'nonce',type:'uint256'},{name:'deadline',type:'uint256'}]},{wallet:w,amount,nonce,deadline});
+   const signature=await awaitWalletApproval('mintReminder',()=>signer.signTypedData({name:'Rightful Rights Minter',version:'1',chainId:1404,verifyingContract:CONFIG.minter},{Claim:[{name:'wallet',type:'address'},{name:'amount',type:'uint256'},{name:'nonce',type:'uint256'},{name:'deadline',type:'uint256'}]},{wallet:w,amount,nonce,deadline}));
    trackMint('mint_signature_received');
    if(walletProvider!==raw||connected!==w)fail('wallet_changed','Wallet changed');
    stage='sponsor';submitted=true;
@@ -226,7 +236,7 @@ $('mintButton').onclick=async()=>{
   stage='wallet_submit';
   $('mintStatus').textContent='Waiting for wallet confirmation. Open your wallet app or browser wallet, review and approve the mint transaction. Estimated gas cost: '+ethers.formatEther(gas*price)+' BDAG.';
   submitted=true;trackMint('mint_wallet_tx_requested');
-  const tx=await minter.claim(amount);
+  const tx=await awaitWalletApproval('mintReminder',()=>minter.claim(amount));
   if(!recordHash(tx.hash))fail('missing_tx_hash','Wallet did not return a transaction hash');
   stage='confirmation';
   mintTransactionStatus('Submitted: ',hash,' — waiting for confirmation.');
