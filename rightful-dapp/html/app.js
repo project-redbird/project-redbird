@@ -36,7 +36,7 @@ function renderWalletStatus(){
   message='Connected: '+connected+(walletChain?' / chain '+walletChain:'');
   if(readingRights)message+=' — Reading Historical Entitlement…';
   else if(retrieved)message+=' — Historical Entitlement retrieved.';
- }else if(connecting)message='Waiting on wallet connection. Be sure to click "connect" in your wallet app.';
+ }else if(connecting)message='Waiting on wallet connection. Open your wallet app or browser wallet and approve the connection request. Then return here.';
  else if(readingRights)message='Reading Historical Entitlement…';
  else if(retrieved)message='Historical Entitlement retrieved. Connect your claims wallet to mint RTFL.';
  else message='No wallet connected.';
@@ -191,7 +191,7 @@ $('mintButton').onclick=async()=>{
    if(!CONFIG.sponsorUrl)fail('sponsor_not_configured','Sponsor URL not configured');
    const nonce=await minter.nonces(w),deadline=BigInt(Math.floor(Date.now()/1000)+300);
    stage='signature';
-   $('mintStatus').textContent='Sign your mint authorization. Gas paid by ';link($('mintStatus'),'Project Redbird','whitepaper.html');$('mintStatus').append('.');
+   $('mintStatus').textContent='Waiting for your signature. Open your wallet app or browser wallet, review and approve the mint authorization. Gas paid by ';link($('mintStatus'),'Project Redbird','whitepaper.html');$('mintStatus').append('.');
    trackMint('mint_signature_requested');
    const signature=await signer.signTypedData({name:'Rightful Rights Minter',version:'1',chainId:1404,verifyingContract:CONFIG.minter},{Claim:[{name:'wallet',type:'address'},{name:'amount',type:'uint256'},{name:'nonce',type:'uint256'},{name:'deadline',type:'uint256'}]},{wallet:w,amount,nonce,deadline});
    trackMint('mint_signature_received');
@@ -224,7 +224,7 @@ $('mintButton').onclick=async()=>{
   const accounts=await raw.request({method:'eth_accounts'});
   if(walletProvider!==raw||!accounts.length||ethers.getAddress(accounts[0])!==w||connected!==w)fail('wallet_changed','Wallet changed');
   stage='wallet_submit';
-  $('mintStatus').textContent='Confirm mint in your wallet. Estimated gas cost: '+ethers.formatEther(gas*price)+' BDAG.';
+  $('mintStatus').textContent='Waiting for wallet confirmation. Open your wallet app or browser wallet, review and approve the mint transaction. Estimated gas cost: '+ethers.formatEther(gas*price)+' BDAG.';
   submitted=true;trackMint('mint_wallet_tx_requested');
   const tx=await minter.claim(amount);
   if(!recordHash(tx.hash))fail('missing_tx_hash','Wallet did not return a transaction hash');

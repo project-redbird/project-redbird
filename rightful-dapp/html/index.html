@@ -31,7 +31,7 @@
         <script defer src="config.js"></script>
         <script defer src="network.js"></script>
         <script defer src="analytics.js?v=20261217"></script>
-        <script defer src="app.js?v=20261217"></script>
+        <script defer src="app.js?v=20261217b"></script>
         <script defer src="community-stats.js"></script>
     </head>
     <body>
@@ -93,10 +93,11 @@
                     </div>
                 </form>
                 <div class="line">
-                    <button id="connect">Connect browser wallet</button>
-                    <button id="wc">WalletConnect</button>
+                    <button id="connect" aria-describedby="connectReminder">Connect browser wallet</button>
+                    <button id="wc" aria-describedby="connectReminder">WalletConnect</button>
                     <button id="disconnect" disabled>Disconnect</button>
                 </div>
+                <p id="connectReminder"><strong>After choosing Connect or WalletConnect:</strong> Open your wallet app or browser wallet and approve the connection request.</p>
                 <div class="line">
                     <button id="read" type="submit" form="lookup">Look up Rights ... No Connect / No Mint</button>
                 </div>
@@ -136,7 +137,8 @@
                         <input id="mintAmount" inputmode="decimal" placeholder="Enter amount" disabled>
                         <label class="mint-all"><input type="checkbox" id="mintAll" disabled> Mint All</label>
                     </div>
-                    <button id="mintButton" disabled>Mint RTFL</button>
+                    <button id="mintButton" aria-describedby="mintReminder" disabled>Mint RTFL</button>
+                    <p id="mintReminder"><strong>After clicking Mint RTFL:</strong> Open your wallet app or browser wallet, review and approve the mint authorization or transaction.</p>
                     <p id="mintStatus" role="status">Sponsored minting requires a wallet signature. Uncheck to pay your own gas.</p>
                 </div>
                 <p id="tokenStatus"></p>
