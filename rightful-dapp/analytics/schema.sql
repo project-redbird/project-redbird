@@ -2,3 +2,10 @@ CREATE TABLE IF NOT EXISTS analytics_events (id bigint GENERATED ALWAYS AS IDENT
 CREATE INDEX IF NOT EXISTS analytics_events_date ON analytics_events(created_at);
 
 ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false;
+
+-- Optional anonymous mint-attempt diagnostics; existing records remain intact.
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS attempt_id uuid;
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS mint_mode text NOT NULL DEFAULT '';
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS wallet_method text NOT NULL DEFAULT '';
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS mint_stage text NOT NULL DEFAULT '';
+ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS error_code text NOT NULL DEFAULT '';

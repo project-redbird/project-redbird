@@ -20,7 +20,7 @@ const minterABI=['function getMintedRights(address) view returns(uint256)','func
 let mintRemaining=null, mintInProgress=false;
 function resetMint(){mintRemaining=null;$('mintAmount').value='';$('mintAll').checked=false;$('mintRights').textContent='Be sure your claims wallet is connected and your Historical Entitlement is displayed. This can take time if you have several batches.';updateMint();}
 function selectedMintAmount(){return $('mintAll').checked?mintRemaining:ethers.parseUnits($('mintAmount').value,18);}
-function updateMint(){const ready=mintRemaining!==null&&mintRemaining>0n&&!!connected&&connected===lastWallet&&!busy&&!mintInProgress;$('mintAll').disabled=!ready;$('mintAmount').disabled=!ready||$('mintAll').checked;let valid=false;try{const n=selectedMintAmount();valid=n>0n&&n<=mintRemaining;}catch{}$('mintButton').disabled=!(ready&&valid);
+function updateMint(){const ready=mintRemaining!==null&&mintRemaining>0n&&!!walletProvider&&!!connected&&connected===lastWallet&&!busy&&!mintInProgress;$('mintAll').disabled=!ready;$('mintAmount').disabled=!ready||$('mintAll').checked;let valid=false;try{const n=selectedMintAmount();valid=n>0n&&n<=mintRemaining;}catch{}$('mintButton').disabled=!(ready&&valid);
 if(!busy)$('mintStatus').textContent=ready?'':'Connect the eligible wallet and look up remaining Rights.';}
 $('mintAll').onchange=()=>{$('mintAmount').value=$('mintAll').checked&&mintRemaining!==null?fmtSummary(mintRemaining):'';updateMint();};$('mintAmount').oninput=updateMint;
 async function lookup(ev){ev?.preventDefault();if(busy||(ev&&(connected||connecting||disconnecting)))return;busy=true;const generation=connectionGeneration;window.RTFLAnalytics?.track('rights_lookup');$('read').disabled=true;$('results').hidden=$('per').hidden=true;lastWallet='';resetMint();$('validate').disabled=true;readingRights=true;renderWalletStatus();$('status').textContent='';try{const w=ethers.getAddress($('wallet').value.trim());const data=await withRpc(async p=>{const c=new ethers.Contract(CONFIG.registry,primaryABI,p), q=new ethers.Contract(CONFIG.provisional,perABI,p);const blockTag=await p.getBlockNumber();const opt={blockTag};const [records,rights,locked,count,wallets,ids,plocked]=await Promise.all([c.getRecords(w,opt),c.getRights(w,opt),c.registryLocked(opt),c.recordCount(opt),c.walletCount(opt),q.getIds(w,opt),q.registryLocked(opt)]);const candidates=await Promise.all(ids.map(id=>q.getRecord(id,opt)));return {records,rights,locked,count,wallets,candidates,plocked,blockTag};});if(generation!==connectionGeneration)return;let a=0n,b=0n,bonus=0n,claimed=0n;$('rows').replaceChildren();for(const r of data.records){const sum=r.claims.reduce((x,y)=>x+y,0n);a+=r.allocation0;b+=r.allocation1;bonus+=r.bonus;claimed+=sum;const card=document.createElement('div');card.className='allocation-package';const heading=document.createElement('h3');heading.textContent='Package '+($('rows').children.length+1);card.append(heading);const dl=document.createElement('dl');const labels=['Vesting Contract','Batch','No Vesting','Vesting','Bonus','Claim 1','Claim 2','Claim 3','Claim 4','Rights (RTFL)'];const values=['Vesting Contract '+r.vc,String(r.batch),...[r.allocation0,r.allocation1,r.bonus,...r.claims,r.allocation0+r.allocation1+r.bonus-sum].map(fmtSummary)];labels.forEach((label,i)=>{const row=document.createElement('div');if(i===9)row.className='allocation-rights';const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=values[i];row.append(dt,dd);dl.append(row);});card.append(dl);$('rows').append(card);}if(a+b+bonus-claimed!==data.rights)throw Error('Registry totals mismatch');$('metrics').replaceChildren();metric('Allocation Purchased',a+b);metric('Claimed BDAG',claimed);metric('Rightful Tokens (RTFL)',data.rights);$('bonusSummary').textContent='Bonus BDAG: '+fmtSummary(bonus)+' (included in Rights, not Allocation Purchased). '+(data.locked?'Rights shown are entitlement, not minted tokens.':'Preliminary Rights — registry not locked; not minted tokens.');$('address').textContent='Results for wallet: '+w;$('summary').textContent=`${data.records.length} packages · Registry: ${data.locked?'LOCKED':'UNLOCKED — preliminary'} · ${data.count} records / ${data.wallets} wallets · Block ${data.blockTag}`;$('explorer').replaceChildren();const url=explorerLink('addressPath',w);if(url)link($('explorer'),'View wallet on explorer ↗',url);$('candidates').replaceChildren();for(const r of data.candidates){const d=document.createElement('div');d.className='candidate';d.textContent=`Candidate ${r.id} | Original: ${r.original} | Replacement: ${r.replacement===ethers.ZeroAddress?'Not recorded':r.replacement} | Candidate BDAG: ${r.amountKnown?fmt(r.candidateWei):'Unknown'}`;$('candidates').append(d);}$('per').hidden=data.candidates.length===0;$('results').hidden=false;lastWallet=w;if(data.rights>0n)window.RTFLAnalytics?.track('rights_found');if(CONFIG.minter&&CONFIG.token&&data.locked){try{const [minted,remaining]=await withRpc(async p=>{const m=new ethers.Contract(CONFIG.minter,minterABI,p);const blockTag=await p.getBlockNumber();return Promise.all([m.getMintedRights(w,{blockTag}),m.getRemainingRights(w,{blockTag})]);});if(generation!==connectionGeneration)return;if(minted+remaining!==data.rights)throw Error('Minter and registry totals mismatch');mintRemaining=remaining;$('mintRights').textContent='Previously minted: '+fmt(minted)+' RTFL · Remaining: '+fmt(remaining)+' RTFL';}catch(e){$('mintRights').textContent='Minting records unavailable: '+msg(e);}}else{$('mintRights').textContent='Production minting records unavailable.';}if(generation!==connectionGeneration)return;$('status').textContent=data.records.length?'':'No primary allocation records for this address.';if(!data.plocked)$('status').textContent+=($('status').textContent?' ':'')+'Provisional registry is not locked.';if(CONFIG.token){$('validate').disabled=false;try{const balance=await withRpc(p=>new ethers.Contract(CONFIG.token,tokenABI,p).balanceOf(w));if(generation===connectionGeneration)$('tokenStatus').textContent='RTFL balance: '+fmt(balance);}catch(e){$('tokenStatus').textContent='Token balance unavailable: '+msg(e);}}}catch(e){$('status').textContent=msg(e);}finally{readingRights=false;busy=false;renderWalletStatus();$('read').disabled=!!connected;updateMint();}}
@@ -126,59 +126,139 @@ $('lookup').onsubmit=lookup;$('connect').onclick=()=>connect(false);$('wc').oncl
 };$('addToken').onclick=addToken;$('copyToken').onclick=async()=>{try{await navigator.clipboard.writeText(CONFIG.token);$('tokenMessage').textContent='Address copied.';}catch(e){$('tokenMessage').textContent=CONFIG.token;}};$('validate').onclick=validate;$('check').onclick=async()=>{try{await withRpc(p=>p.getBlockNumber());}catch(e){$('status').textContent=msg(e);}};
 (async()=>{try{await loadNetwork();$('copyToken').disabled=!CONFIG.token;$('tokenStatus').textContent='';await withRpc(p=>p.getBlockNumber());}catch(e){$('status').textContent=msg(e);}})();
 
-// Direct minting only. Never retry a transaction automatically across RPCs.
+// Mint diagnostics: fixed categories only; never send wallet addresses, signatures,
+// calldata, transaction hashes or raw errors to analytics.
+function mintErrorCode(e){
+ const codes=[e?.code,e?.error?.code,e?.info?.error?.code,e?.info?.error?.data?.originalError?.code,e?.cause?.code].map(String);
+ const m=String(e?.shortMessage||e?.message||'').toLowerCase();
+ if(codes.some(c=>['4001','ACTION_REJECTED'].includes(c))||/user (rejected|denied|cancelled|canceled)/.test(m))return 'user_rejected';
+ if(codes.some(c=>['4200','-32601','UNSUPPORTED_OPERATION'].includes(c))||/not supported|method not found|unsupported method/.test(m))return 'unsupported_method';
+ if(codes.includes('INSUFFICIENT_FUNDS'))return 'insufficient_gas';
+ if(codes.includes('CALL_EXCEPTION'))return 'contract_revert';
+ if(codes.includes('NONCE_EXPIRED')||codes.includes('REPLACEMENT_UNDERPRICED'))return 'nonce_error';
+ if(codes.includes('TRANSACTION_REPLACED'))return 'transaction_replaced';
+ if(codes.includes('TIMEOUT')||e?.name==='TimeoutError'||e?.name==='AbortError'||/timed? out|timeout/.test(m))return 'timeout';
+ if(codes.some(c=>['NETWORK_ERROR','SERVER_ERROR','OFFCHAIN_FAULT','-32000','-32603','4900','4901'].includes(c))||e?.name==='TypeError')return 'rpc_or_network';
+ if(m==='wrong chain id'||m==='wrong community fork')return 'wrong_network';
+ if(m==='wallet changed'||m==='no connected account')return 'wallet_changed';
+ return 'other';
+}
+
+// Never retry a transaction automatically across RPCs.
 $('mintButton').onclick=async()=>{
- if(busy||mintInProgress||!walletProvider||connected!==lastWallet||mintRemaining===null)return;
- const raw=walletProvider,w=connected; let hash='', submitted=false;
+ // This gate precedes ALL mint analytics and refuses disconnected, stale UI,
+ // zero remaining, invalid amount and duplicate/in-progress clicks.
+ if(busy||mintInProgress||!walletProvider||!connected||connected!==lastWallet||mintRemaining===null||mintRemaining<=0n)return;
+ let amount;try{amount=selectedMintAmount();if(amount<=0n||amount>mintRemaining)return;}catch{return;}
+ const raw=walletProvider,w=connected,sponsored=$('sponsored').checked,mode=sponsored?'sponsored':'self_paid',walletMethod=wc?'walletconnect':'browser';
+ let attemptId='';try{attemptId=crypto.randomUUID();}catch{}
+ let hash='', submitted=false, confirmed=false, failedReceipt=false, stage='network', reason='';
+ function trackMint(event,errorCode=''){
+  // Analytics must never interrupt minting.
+  try{window.RTFLAnalytics?.track(event,undefined,{attemptId,mintMode:mode,walletMethod,mintStage:stage,errorCode});}catch{}
+ }
+ function fail(code,message){reason=code;throw Error(message);}
+ function recordHash(value){
+  if(typeof value==='string'&&/^0x[0-9a-fA-F]{64}$/.test(value)){hash=value;trackMint('mint_tx_submitted');return true;}
+  return false;
+ }
+ function confirm(){
+  confirmed=true;trackMint('mint_success');
+ }
  mintInProgress=true; busy=true; updateMint(); $('mintButton').classList.add('mint-processing'); $('mintButton').textContent='Minting RTFL…'; $('mintButton').setAttribute('aria-busy','true'); $('mintStatus').textContent='Checking mint eligibility…'; $('read').disabled=true; $('connect').disabled=true; $('wc').disabled=true; $('disconnect').disabled=true;
+ trackMint('mint_attempt');
  try{
-  const amount=selectedMintAmount();
-  if(amount<=0n||amount>mintRemaining)throw Error('Invalid mint amount');
   await identity((method,params)=>raw.request({method,params}));
+  stage='wallet';
   const provider=new ethers.BrowserProvider(raw);
   const signer=await provider.getSigner(w);
+  stage='contracts';
   const token=new ethers.Contract(CONFIG.token,tokenABI,provider);
   const registry=new ethers.Contract(CONFIG.registry,primaryABI,provider);
   const provisional=new ethers.Contract(CONFIG.provisional,perABI,provider);
   const minter=new ethers.Contract(CONFIG.minter,minterABI,signer);
-  if(await token.symbol()!==CONFIG.symbol||Number(await token.decimals())!==18||!await token.mintingLocked()||!await registry.registryLocked()||!await provisional.registryLocked())throw Error('Production contract checks failed');
+  if(await token.symbol()!==CONFIG.symbol||Number(await token.decimals())!==18||!await token.mintingLocked()||!await registry.registryLocked()||!await provisional.registryLocked())fail('contract_checks','Production contract checks failed');
+  stage='rights';
   const [rights,minted,remaining]=await Promise.all([registry.getRights(w),minter.getMintedRights(w),minter.getRemainingRights(w)]);
-  if(minted+remaining!==rights||amount>remaining)throw Error('Rights changed or mismatch; refresh lookup');
-  if($('sponsored').checked){
-   if(!CONFIG.sponsorUrl)throw Error('Sponsor URL not configured');
+  if(minted+remaining!==rights)fail('rights_mismatch','Rights changed or mismatch; refresh lookup');
+  if(remaining<=0n)fail('no_remaining_rights','No remaining Rights; refresh lookup');
+  if(amount>remaining)fail('amount_exceeds_remaining','Rights changed or mismatch; refresh lookup');
+  if(walletProvider!==raw||connected!==w)fail('wallet_changed','Wallet changed');
+  // Only count mint_click once live, positive entitlement and amount are verified.
+  trackMint('mint_click');
+  if(sponsored){
+   stage='sponsor_setup';
+   if(!CONFIG.sponsorUrl)fail('sponsor_not_configured','Sponsor URL not configured');
    const nonce=await minter.nonces(w),deadline=BigInt(Math.floor(Date.now()/1000)+300);
+   stage='signature';
    $('mintStatus').textContent='Sign your mint authorization. Gas paid by ';link($('mintStatus'),'Project Redbird','whitepaper.html');$('mintStatus').append('.');
+   trackMint('mint_signature_requested');
    const signature=await signer.signTypedData({name:'Rightful Rights Minter',version:'1',chainId:1404,verifyingContract:CONFIG.minter},{Claim:[{name:'wallet',type:'address'},{name:'amount',type:'uint256'},{name:'nonce',type:'uint256'},{name:'deadline',type:'uint256'}]},{wallet:w,amount,nonce,deadline});
-   submitted=true;
+   trackMint('mint_signature_received');
+   if(walletProvider!==raw||connected!==w)fail('wallet_changed','Wallet changed');
+   stage='sponsor';submitted=true;
    $('mintStatus').textContent='Submitting sponsored mint and waiting for confirmation…';
+   trackMint('mint_sponsor_requested');
    const response=await fetch(CONFIG.sponsorUrl.replace(/\/$/,'')+'/mint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wallet:w,amount:String(amount),deadline:String(deadline),signature})});
-   const result=await response.json();hash=result.hash||'';
-   if(!response.ok||!result.ok)throw Error(result.error||'Sponsor rejected request');
+   let result;try{result=await response.json();}catch{fail(response.ok?'sponsor_invalid_response':response.status>=500?'sponsor_http_5xx':'sponsor_http_4xx','Sponsor returned an unreadable response');}
+   recordHash(result?.hash);
+   if(!response.ok||!result?.ok)fail(response.ok?'sponsor_rejected':response.status>=500?'sponsor_http_5xx':'sponsor_http_4xx',result?.error||'Sponsor rejected request');
+   if(!hash)fail('missing_tx_hash','Sponsor did not return a transaction hash');
+   stage='confirmation';
    const receipt=await provider.getTransactionReceipt(hash);
-   if(!receipt||receipt.status!==1||receipt.to.toLowerCase()!==CONFIG.minter.toLowerCase())throw Error('Check sponsored transaction on explorer');
+   if(!receipt)fail('receipt_missing','Check sponsored transaction on explorer');
+   if(receipt.status===0){failedReceipt=true;fail('transaction_reverted','Sponsored mint transaction reverted');}
+   if(receipt.status!==1||receipt.to?.toLowerCase()!==CONFIG.minter.toLowerCase())fail('receipt_mismatch','Check sponsored transaction on explorer');
+   confirm();
    busy=false;await lookup();mintTransactionStatus('Sponsored mint confirmed: '+fmt(amount)+' RTFL · ',hash);window.dispatchEvent(new Event('rtfl-minted'));return;
   }
+  stage='gas';
   await minter.claim.staticCall(amount);
   const gas=await minter.claim.estimateGas(amount);
   const fees=await provider.getFeeData();
   const price=fees.maxFeePerGas??fees.gasPrice;
-  if(price===null)throw Error('Cannot estimate gas price');
-  if(await provider.getBalance(w)<gas*price)throw Error('Insufficient BDAG for estimated gas');
+  if(price===null)fail('gas_price_unavailable','Cannot estimate gas price');
+  if(await provider.getBalance(w)<gas*price)fail('insufficient_gas','Insufficient BDAG for estimated gas');
+  stage='wallet';
   await identity((method,params)=>raw.request({method,params}));
   const accounts=await raw.request({method:'eth_accounts'});
-  if(walletProvider!==raw||!accounts.length||ethers.getAddress(accounts[0])!==w||connected!==w)throw Error('Wallet changed');
+  if(walletProvider!==raw||!accounts.length||ethers.getAddress(accounts[0])!==w||connected!==w)fail('wallet_changed','Wallet changed');
+  stage='wallet_submit';
   $('mintStatus').textContent='Confirm mint in your wallet. Estimated gas cost: '+ethers.formatEther(gas*price)+' BDAG.';
-  submitted=true;
-  const tx=await minter.claim(amount); hash=tx.hash;
+  submitted=true;trackMint('mint_wallet_tx_requested');
+  const tx=await minter.claim(amount);
+  if(!recordHash(tx.hash))fail('missing_tx_hash','Wallet did not return a transaction hash');
+  stage='confirmation';
   mintTransactionStatus('Submitted: ',hash,' — waiting for confirmation.');
   const receipt=await tx.wait(1,120000);
-  if(!receipt||receipt.status!==1)throw Error('Mint not confirmed');
-  busy=false; await lookup();
+  if(!receipt)fail('receipt_missing','Mint not confirmed');
+  if(receipt.status===0){failedReceipt=true;fail('transaction_reverted','Mint transaction reverted');}
+  if(receipt.status!==1)fail('receipt_mismatch','Mint not confirmed');
+  confirm();
+  busy=false;await lookup();
   mintTransactionStatus('Mint confirmed: '+fmt(amount)+' RTFL · ',hash);window.dispatchEvent(new Event('rtfl-minted'));
  }catch(e){
-  window.RTFLAnalytics?.track('mint_unconfirmed');
-  if(hash)mintTransactionStatus('Transaction ',hash,' — '+msg(e));
-  else $('mintStatus').textContent=(submitted?'Submission attempted — check wallet history before retrying. ':'')+msg(e);
-  if(submitted){mintRemaining=null;$('mintRights').textContent='Refresh Rights and check wallet history before another mint.';}
+  if(!confirmed){
+   // Only an observed reverted receipt is a confirmed failure. A lost or
+   // ambiguous response after submission must not be treated as safe to retry.
+   if(stage==='confirmation'&&e?.receipt?.status===0)failedReceipt=true;
+   let code=failedReceipt?'transaction_reverted':reason||mintErrorCode(e);
+   const rejected=code==='user_rejected'&&(stage==='signature'||(stage==='wallet_submit'&&!hash));
+   if(stage==='sponsor')trackMint('mint_sponsor_error',code);
+   if(stage==='confirmation')trackMint('mint_confirmation_error',code);
+   if(failedReceipt)trackMint('mint_failed',code);
+   else if(rejected)trackMint('mint_rejected',code);
+   else if(submitted)trackMint('mint_unconfirmed',code);
+   else if(['no_remaining_rights','amount_exceeds_remaining'].includes(code))trackMint('mint_ineligible',code);
+   else if(stage==='signature')trackMint('mint_signature_error',code);
+   else trackMint('mint_preflight_error',code);
+   if(hash)mintTransactionStatus('Transaction ',hash,' — '+msg(e));
+   else $('mintStatus').textContent=(submitted&&!rejected?'Submission attempted — check wallet history before retrying. ':'')+msg(e);
+   if(submitted&&!rejected){mintRemaining=null;$('mintRights').textContent='Refresh Rights and check wallet history before another mint.';}
+   else if(['no_remaining_rights','amount_exceeds_remaining','rights_mismatch'].includes(code)){mintRemaining=null;$('mintRights').textContent='Rights have changed. Refresh Historical Entitlement before minting.';}
+  }else{
+   // Chain success is already recorded; a later UI refresh is not a mint failure.
+   mintTransactionStatus('Mint confirmed: ',hash,' — refresh Historical Entitlement.');
+  }
  }finally{mintInProgress=false;$('mintButton').classList.remove('mint-processing');$('mintButton').textContent='Mint RTFL';$('mintButton').removeAttribute('aria-busy');busy=false;$('read').disabled=!!connected;$('connect').disabled=false;$('wc').disabled=false;$('disconnect').disabled=!connected;const status=Array.from($('mintStatus').childNodes);updateMint();$('mintStatus').replaceChildren(...status);}
 };

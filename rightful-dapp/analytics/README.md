@@ -2,14 +2,14 @@
 
 Project Redbird — Rightful (RTFL) dApp
 
-Updated: 13-Dec-2026
+Updated: 17-Dec-2026
 
 ## Website links
 
 | Location | URL |
 | --- | --- |
 | Bookmark for testing updates | https://rightful.cc/?admin |
-| CMC profile and posts | https://rtfl.cc |
+| CMC profile and posts | https://rightful-rtfl.onrender.com |
 | X, Telegram, GitHub and normal visitors | https://rightful.cc/ |
 
 ## Admin mode
@@ -22,7 +22,7 @@ The `admin` URL parameter is an analytics classification, not a login or access 
 
 ## Traffic attribution
 
-Cloudflare redirects rtfl.cc and www.rtfl.cc (302) to https://rightful.cc/?source=cmc. The browser records the CMC source for the tab session, and reports label these visits CMC. Other traffic uses the browser-reported referring hostname or `direct/unknown`. Reserve rtfl.cc for CMC: any visitor using it will be attributed to CMC. The source tag is attribution, not proof of origin. Historical source/campaign columns remain in the database and CSV.
+Requests from the allowed CMC frontend origins (https://rightful-rtfl.onrender.com, https://rightful-rtfl.cc, https://www.rightful-rtfl.cc) are classified as CMC by the server. Add only active/approved frontend origins to FRONTEND_ORIGINS. Other traffic uses the browser-reported referring hostname or `direct/unknown`. Origin classification is attribution, not proof of origin. Historical source/campaign columns remain in the database and CSV.
 
 ## Dashboard
 
@@ -65,7 +65,7 @@ Analytics service: `rightful-analytics`
 - `FRONTEND_ORIGINS`: comma-separated allowed origins, e.g. `https://rightful.cc,https://www.rightful.cc`.
 - `PORT`: supplied by Render, with a code default of 10000.
 
-Commit and push changes, then deploy the analytics service before the frontend service (`project-redbird`). The server runs `schema.sql` on startup and adds `is_admin` if missing. Existing rows are retained and default to non-admin. Check `/health` for database connectivity and confirm the dashboard loads. Back up the database before migrations and keep database retention/expiry under review.
+Commit and push changes, then deploy the analytics service before the frontend services (`project-redbird` and `rightful-rtfl`). The server runs `schema.sql` on startup and adds `is_admin` if missing. Existing rows are retained and default to non-admin. Check `/health` for database connectivity and confirm the dashboard loads. Back up the database before migrations and keep database retention/expiry under review.
 
 ## Verification after deployment
 
@@ -73,7 +73,7 @@ Commit and push changes, then deploy the analytics service before the frontend s
 2. Refresh the dashboard and verify admin totals increase while normal counts exclude the test events.
 3. Uncheck **Exclude admin activity** and verify those events appear in the report and CSV.
 4. In a fresh non-admin tab, open a link from Telegram or X and check the reported referring hostname. This test counts as public traffic.
-5. In a fresh non-admin tab, visit https://rtfl.cc and verify CMC appears in the dashboard. This counts as public traffic.
+5. In a fresh non-admin tab, visit https://rightful-rtfl.onrender.com and verify CMC appears in the dashboard. This counts as public traffic.
 6. Return to the testing bookmark for subsequent reviews.
 
 Historical testing events cannot be reliably reclassified without identifying their session IDs. The admin filter applies to newly classified events; it does not automatically clean up earlier statistics.
@@ -84,3 +84,26 @@ This README documents the admin/time-range and CMC attribution updates. Live dep
 ### Last event activity
 
 The Event counts table includes a **Last** column (hours:minutes elapsed since the latest matching event, calculated at report generation). It respects the selected time range and admin exclusion. Refresh to update the elapsed times.
+
+
+## Mint diagnostics (17-Dec-2026)
+
+The mint handler is the only source of mint-click and success events.
+The following new counts are not directly comparable to historical mint_click or mint_unconfirmed totals.
+
+- `mint_attempt`: button handler accepted a connected wallet, matching lookup, positive remaining Rights and valid amount. Disabled, duplicate or invalid local clicks are not counted.
+- `mint_click`: live registry and minter checks confirmed positive remaining Rights and a valid selected amount. A stale lookup with zero live remaining does not count.
+- `mint_signature_requested`, `mint_signature_received`: sponsored typed-data signature stages.
+- `mint_sponsor_requested`: sponsored request sent; `mint_sponsor_error`: sponsor request/response failed.
+- `mint_wallet_tx_requested`: self-paid wallet transaction requested.
+- `mint_tx_submitted`: a valid transaction hash was returned; it does not prove confirmation.
+- `mint_success`: the existing receipt confirmation check succeeded, recorded before refreshing the UI.
+- `mint_rejected`: explicit signature or wallet transaction rejection.
+- `mint_ineligible`: live Rights are zero or below the selected amount.
+- `mint_signature_error`, `mint_preflight_error`: errors before submission.
+- `mint_confirmation_error`: receipt check failed; `mint_failed`: reverted receipt observed.
+- `mint_unconfirmed`: submission was attempted but the outcome is uncertain. Never automatically retry.
+
+The diagnostic table groups terminal outcomes by stage, fixed error category, gas mode and connection method. Sponsor and confirmation error events are also visible in the main event table; do not add them to terminal counts. A random attempt ID in the CSV correlates events from one accepted click; IDs are not wallet addresses. The CSV appends attempt_id, mint_mode, wallet_method, mint_stage and error_code to the existing columns. Old rows have blank diagnostics. No raw errors, transaction hashes, wallet addresses or signatures are included in these new analytics fields. The server allowlists all categories. Events are best-effort; missing events, abandoned sessions and a delayed receipt may leave attempts unresolved.
+
+Deploy analytics first: schema.sql adds five columns without deleting rows or changing existing columns. No new environment variable is required. Then deploy both frontend services with the matching app.js and analytics.js. Refresh the testing tab using ?admin, uncheck Exclude admin activity in analytics, and verify results without submitting a transaction for a wallet that has no remaining Rights. For an eligible wallet, you may cancel a signature prompt to verify mint_rejected without minting. Only run a successful-mint test with an eligible wallet and intended amount.
