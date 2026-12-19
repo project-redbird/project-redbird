@@ -51,6 +51,8 @@ Session counts are not unique people or wallet counts. Repeated visits, differen
 
 The browser sends events to `https://rightful-analytics.onrender.com/event`. The server accepts recognized events from configured frontend origins. Tracked events include page visits, Rights lookups, wallet connections, mint attempts and outcomes, explorer clicks, whitepaper clicks (including the mint-message link), Telegram, GitHub and FAQ clicks.
 
+`rights_found` means a successful, internally consistent lookup whose total primary historical Rights is greater than zero. `zero_rights_found` means that same successful lookup returned exactly zero primary historical Rights; failed or inconsistent lookups are not counted as zero. A wallet with positive historical Rights that have already been fully minted still counts as `rights_found`. No amounts or wallet addresses are sent with these events. The dashboard shows both outcome rows even when a row has no logged events. Zero-rights tracking starts at deployment; earlier visits cannot be backfilled from existing analytics.
+
 The event database stores UTC timestamps, random session IDs, event names, referrer hostnames, source/campaign tags, device category and admin flags. The event schema does not store wallet addresses, signatures, private keys or IP addresses. Hosting infrastructure may maintain separate request logs. 
 
 ## Render deployment
