@@ -48,14 +48,14 @@
     return {block:data.block_number,hash:data.block_hash.toLowerCase(),wallets,
       minted,burned,mintCount:data.mint_count};
   }
-  function showCount(state,stale=false){
+  function showCount(state){
     const field=el('communityWallets');
-    field.textContent=state.wallets.size.toLocaleString('en-US')+(stale?' (last verified)':'');
+    field.textContent=state.wallets.size.toLocaleString('en-US');
     field.title='Distinct wallets that have successfully minted RTFL through block '+state.block.toLocaleString('en-US')+
       '. This is not a count of current token holders.';
   }
   function showLastVerified(error){
-    if(checkpoint||seed)showCount(checkpoint||seed,true);
+    if(checkpoint||seed)showCount(checkpoint||seed);
     else el('communityWallets').textContent='Unavailable';
     console.warn('RTFL mint recipient refresh:',error?.message||error);
   }
@@ -65,7 +65,7 @@
     if(!r.ok)throw Error('Mint seed unavailable');
     seed=parseSeed(await r.json());
     checkpoint=seed;
-    showCount(seed,true);
+    showCount(seed);
   }
   async function verifyBlock(rpc,state){
     const b=await rpc('eth_getBlockByNumber',[blockTag(state.block),false]);
