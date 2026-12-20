@@ -34,6 +34,7 @@ function renderWalletStatus(){
  if(disconnecting)message='Disconnecting wallet…';
  else if(connected){
   message='Connected: '+connected+(walletChain?' / chain '+walletChain:'');
+  if(!$('connectionFailure').hidden)message+=' — Community RPC could not be verified.';
   if(readingRights)message+=' — Reading Historical Entitlement…';
   else if(retrieved)message+=' — Historical Entitlement retrieved.';
  }else if(connecting)message='Waiting on wallet connection. Open your wallet app or browser wallet and approve the connection request. Then return here.';
@@ -54,6 +55,28 @@ async function awaitWalletApproval(reminderId,request){
  finally{reminder?.classList.remove('wallet-approval-pending');}
 }
 
+// Wallet requests can remain pending when an app reports a network failure
+// locally. Bound the wait so a failed attempt cannot leave the UI stuck.
+async function connectionRequest(work,timeoutMs,message){
+ let timer;
+ try{return await Promise.race([Promise.resolve().then(work),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(message)),timeoutMs);})]);}
+ finally{clearTimeout(timer);}
+}
+function showConnectionFailure(){
+ $('connectionFailure').hidden=false;
+}
+// Account authorization and RPC availability are separate. Verify the wallet's
+// RPC independently, without blocking or disabling a sponsored mint.
+async function checkConnectedWalletRpc(provider,generation){
+ try{
+  await connectionRequest(()=>identity((method,params)=>provider.request({method,params})),6000,'Wallet RPC check timed out');
+ }catch(e){
+  if(walletProvider===provider&&connectionGeneration===generation){
+   showConnectionFailure();
+   renderWalletStatus();
+  }
+ }
+}
 async function connect(useWC){
  if(connecting||disconnecting||busy)return;
  connecting=true; $('connect').disabled=$('wc').disabled=true;
@@ -62,12 +85,21 @@ async function connect(useWC){
  $('status').textContent='';renderWalletStatus();
  let provider;
  try{
-  await awaitWalletApproval('connectReminder',async()=>{
+  await awaitWalletApproval('connectReminder',()=>connectionRequest(async()=>{
    if(useWC){if(!REOWN_PROJECT_ID)throw Error('Set the public Reown project ID in config.js first.');await import('./walletconnect.js');provider=await window.RightfulWalletConnect.connect();}
-   else{provider=window.ethereum;if(!provider)throw Error('No browser wallet detected. Use WalletConnect.');await provider.request({method:'eth_requestAccounts'});}
-  });
+   else{
+    provider=window.ethereum;if(!provider)throw Error('No browser wallet detected. Use WalletConnect.');
+    // An injected wallet may emit a disconnect while its approval request is
+    // still unresolved. Treat that as a connection failure immediately.
+    let onDisconnect;
+    const disconnected=new Promise((_,reject)=>{onDisconnect=()=>reject(Error('Wallet disconnected during connection'));});
+    provider.on?.('disconnect',onDisconnect);
+    try{await connectionRequest(()=>Promise.race([provider.request({method:'eth_requestAccounts'}),disconnected]),90000,'Wallet connection timed out. Check your wallet RPC and try again.');}
+    finally{provider.removeListener?.('disconnect',onDisconnect);}
+   }
+  },useWC?130000:91000,'Wallet connection timed out. Check your wallet RPC and try again.'));
   if(!provider||typeof provider.request!=='function')throw Error('Wallet connection was not completed. Please reconnect.');
-  const accounts=await provider.request({method:'eth_accounts'});
+  const accounts=await connectionRequest(()=>provider.request({method:'eth_accounts'}),10000,'Wallet accounts request timed out');
   if(!accounts?.length)throw Error('No connected account');
   // Account approval is sufficient to connect for sponsored minting.
   // Chain ID is informational here; a dead legacy wallet RPC must not block lookup.
@@ -77,13 +109,18 @@ async function connect(useWC){
    if(result!==null&&result!==undefined)chain=BigInt(result).toString();
   }catch{}finally{clearTimeout(chainTimer);}
   // Re-check the account after the optional chain query before storing the session.
-  const currentAccounts=await provider.request({method:'eth_accounts'});
+  const currentAccounts=await connectionRequest(()=>provider.request({method:'eth_accounts'}),10000,'Wallet accounts request timed out');
   if(!currentAccounts?.length||ethers.getAddress(currentAccounts[0])!==ethers.getAddress(accounts[0]))throw Error('Wallet changed; reconnect first');
   connected=ethers.getAddress(accounts[0]);walletProvider=provider;wc=useWC;walletChain=chain;
   $('read').disabled=true;$('wallet').value=connected;renderWalletStatus();$('disconnect').disabled=false;$('addToken').disabled=!CONFIG.token;
   const changed=()=>{if(walletProvider===provider&&!disconnecting)clearConnection();};
-  for(const event of ['accountsChanged','chainChanged','disconnect'])provider.on?.(event,changed);
-  detachWallet=()=>{for(const event of ['accountsChanged','chainChanged','disconnect'])provider.removeListener?.(event,changed);};
+  const lost=()=>{if(walletProvider===provider&&!disconnecting){clearConnection();showConnectionFailure();}};
+  for(const event of ['accountsChanged','chainChanged'])provider.on?.(event,changed);
+  provider.on?.('disconnect',lost);
+  detachWallet=()=>{for(const event of ['accountsChanged','chainChanged'])provider.removeListener?.(event,changed);provider.removeListener?.('disconnect',lost);};
+  // Check even when eth_chainId succeeded: both forks use chain ID 1404.
+  // Start lookup immediately; the independent probe updates the warning on failure.
+  void checkConnectedWalletRpc(provider,connectionGeneration);
   window.RTFLAnalytics?.track('wallet_connected');await lookup();
  }catch(e){const failedToConnect=!connected;clearConnection();$('status').textContent=msg(e);$('connectionFailure').hidden=!failedToConnect;}
  finally{connecting=false;renderWalletStatus();$('read').disabled=busy||!!connected;$('connect').disabled=$('wc').disabled=false;}
