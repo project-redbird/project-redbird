@@ -69,7 +69,15 @@ function showConnectionFailure(){
 // RPC independently, without blocking or disabling a sponsored mint.
 async function checkConnectedWalletRpc(provider,generation){
  try{
-  await connectionRequest(()=>identity((method,params)=>provider.request({method,params})),6000,'Wallet RPC check timed out');
+  await connectionRequest(async()=>{
+   // The chain ID and historical fork block can be cached even when the
+   // wallet's configured RPC has failed. Require a fresh live tip as well.
+   const tip=await provider.request({method:'eth_getBlockByNumber',params:['latest',false]});
+   const timestamp=Number(BigInt(tip?.timestamp??'0'));
+   const age=Date.now()/1000-timestamp;
+   if(!tip?.hash||!tip?.number||!Number.isFinite(timestamp)||timestamp<=0||age>=60||age< -60)throw Error('Wallet RPC has no fresh block');
+   await identity((method,params)=>provider.request({method,params}));
+  },10000,'Wallet RPC check timed out');
  }catch(e){
   if(walletProvider===provider&&connectionGeneration===generation){
    showConnectionFailure();
