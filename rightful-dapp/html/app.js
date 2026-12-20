@@ -58,6 +58,7 @@ async function connect(useWC){
  if(connecting||disconnecting||busy)return;
  connecting=true; $('connect').disabled=$('wc').disabled=true;
  clearConnection();
+ $('connectionFailure').hidden=true;$('rpcCopyStatus').textContent='';
  $('status').textContent='';renderWalletStatus();
  let provider;
  try{
@@ -68,17 +69,27 @@ async function connect(useWC){
   if(!provider||typeof provider.request!=='function')throw Error('Wallet connection was not completed. Please reconnect.');
   const accounts=await provider.request({method:'eth_accounts'});
   if(!accounts?.length)throw Error('No connected account');
-  const chain=await provider.request({method:'eth_chainId'});
-  connected=ethers.getAddress(accounts[0]);walletProvider=provider;wc=useWC;walletChain=BigInt(chain).toString();
+  // Account approval is sufficient to connect for sponsored minting.
+  // Chain ID is informational here; a dead legacy wallet RPC must not block lookup.
+  let chain='', chainTimer;
+  try{
+   const result=await Promise.race([provider.request({method:'eth_chainId'}),new Promise(resolve=>{chainTimer=setTimeout(()=>resolve(null),3000);})]);
+   if(result!==null&&result!==undefined)chain=BigInt(result).toString();
+  }catch{}finally{clearTimeout(chainTimer);}
+  // Re-check the account after the optional chain query before storing the session.
+  const currentAccounts=await provider.request({method:'eth_accounts'});
+  if(!currentAccounts?.length||ethers.getAddress(currentAccounts[0])!==ethers.getAddress(accounts[0]))throw Error('Wallet changed; reconnect first');
+  connected=ethers.getAddress(accounts[0]);walletProvider=provider;wc=useWC;walletChain=chain;
   $('read').disabled=true;$('wallet').value=connected;renderWalletStatus();$('disconnect').disabled=false;$('addToken').disabled=!CONFIG.token;
   const changed=()=>{if(walletProvider===provider&&!disconnecting)clearConnection();};
   for(const event of ['accountsChanged','chainChanged','disconnect'])provider.on?.(event,changed);
   detachWallet=()=>{for(const event of ['accountsChanged','chainChanged','disconnect'])provider.removeListener?.(event,changed);};
   window.RTFLAnalytics?.track('wallet_connected');await lookup();
- }catch(e){clearConnection();$('status').textContent=msg(e);}
+ }catch(e){const failedToConnect=!connected;clearConnection();$('status').textContent=msg(e);$('connectionFailure').hidden=!failedToConnect;}
  finally{connecting=false;renderWalletStatus();$('read').disabled=busy||!!connected;$('connect').disabled=$('wc').disabled=false;}
 }
 function clearConnection(){
+ $('connectionFailure').hidden=true;$('rpcCopyStatus').textContent='';
  connectionGeneration++;
  const detach=detachWallet;detachWallet=()=>{};walletProvider=null;connected='';walletChain='';wc=false;lastWallet='';
  $('validate').disabled=true;$('tokenStatus').textContent='';$('tokenMessage').textContent='';$('walletTokenMessage').textContent='';
@@ -114,6 +125,10 @@ async function validate(){
  }catch(e){tab?.close();if(lastWallet===w)status.textContent='Check later. Explorers are behind.';}
  finally{button.disabled=!lastWallet||!CONFIG.token;}
 }
+$('copyCommunityRpc').onclick=async()=>{
+ try{await navigator.clipboard.writeText('https://rpc.community.bdag-us.org');$('rpcCopyStatus').textContent='RPC address copied.';}
+ catch{$('rpcCopyStatus').textContent='Copy manually: https://rpc.community.bdag-us.org';}
+};
 $('lookup').onsubmit=lookup;$('connect').onclick=()=>connect(false);$('wc').onclick=()=>connect(true);$('disconnect').onclick=async()=>{
  if(busy||connecting||disconnecting)return;
  disconnecting=true;renderWalletStatus();
@@ -178,34 +193,64 @@ $('mintButton').onclick=async()=>{
  mintInProgress=true; busy=true; updateMint(); $('mintButton').classList.add('mint-processing'); $('mintButton').textContent='Minting RTFL…'; $('mintButton').setAttribute('aria-busy','true'); $('mintStatus').textContent='Checking mint eligibility…'; $('read').disabled=true; $('connect').disabled=true; $('wc').disabled=true; $('disconnect').disabled=true;
  trackMint('mint_attempt');
  try{
-  await identity((method,params)=>raw.request({method,params}));
-  stage='wallet';
-  const provider=new ethers.BrowserProvider(raw);
-  const signer=await provider.getSigner(w);
+  const generation=connectionGeneration;
+  async function checkWalletAccount(){
+   if(walletProvider!==raw||connected!==w||connectionGeneration!==generation)fail('wallet_changed','Wallet changed');
+   const accounts=await raw.request({method:'eth_accounts'});
+   if(walletProvider!==raw||connected!==w||connectionGeneration!==generation||!accounts?.length||ethers.getAddress(accounts[0])!==w)fail('wallet_changed','Wallet changed');
+  }
+  // Sponsored minting uses the site's verified Community RPC exclusively for
+  // contract/entitlement/nonce reads. Only account checks and authorization
+  // signing use the wallet. Self-paid minting still requires the correct fork.
+  let provider, minter;
+  async function readMintState(p){
+   const token=new ethers.Contract(CONFIG.token,tokenABI,p);
+   const registry=new ethers.Contract(CONFIG.registry,primaryABI,p);
+   const provisional=new ethers.Contract(CONFIG.provisional,perABI,p);
+   const m=new ethers.Contract(CONFIG.minter,minterABI,p);
+   const opt={blockTag:await p.getBlockNumber()};
+   const [symbol,decimals,tokenLocked,registryLocked,provisionalLocked,rights,minted,remaining,nonce]=await Promise.all([
+    token.symbol(opt),token.decimals(opt),token.mintingLocked(opt),registry.registryLocked(opt),provisional.registryLocked(opt),
+    registry.getRights(w,opt),m.getMintedRights(w,opt),m.getRemainingRights(w,opt),sponsored?m.nonces(w,opt):Promise.resolve(null)
+   ]);
+   return {symbol,decimals,tokenLocked,registryLocked,provisionalLocked,rights,minted,remaining,nonce};
+  }
+  let state;
+  if(sponsored){
+   stage='wallet';await checkWalletAccount();
+   stage='network';state=await withRpc(readMintState);
+  }else{
+   try{await identity((method,params)=>raw.request({method,params}));}
+   catch(e){fail(mintErrorCode(e),'Your wallet must use the Community RPC for self-paid minting. Use sponsored minting or update your wallet RPC to https://rpc.community.bdag-us.org.');}
+   stage='wallet';
+   provider=new ethers.BrowserProvider(raw);
+   const signer=await provider.getSigner(w);
+   minter=new ethers.Contract(CONFIG.minter,minterABI,signer);
+   stage='contracts';state=await readMintState(provider);
+  }
   stage='contracts';
-  const token=new ethers.Contract(CONFIG.token,tokenABI,provider);
-  const registry=new ethers.Contract(CONFIG.registry,primaryABI,provider);
-  const provisional=new ethers.Contract(CONFIG.provisional,perABI,provider);
-  const minter=new ethers.Contract(CONFIG.minter,minterABI,signer);
-  if(await token.symbol()!==CONFIG.symbol||Number(await token.decimals())!==18||!await token.mintingLocked()||!await registry.registryLocked()||!await provisional.registryLocked())fail('contract_checks','Production contract checks failed');
+  if(state.symbol!==CONFIG.symbol||Number(state.decimals)!==18||!state.tokenLocked||!state.registryLocked||!state.provisionalLocked)fail('contract_checks','Production contract checks failed');
   stage='rights';
-  const [rights,minted,remaining]=await Promise.all([registry.getRights(w),minter.getMintedRights(w),minter.getRemainingRights(w)]);
+  const {rights,minted,remaining}=state;
   if(minted+remaining!==rights)fail('rights_mismatch','Rights changed or mismatch; refresh lookup');
   if(remaining<=0n)fail('no_remaining_rights','No remaining Rights; refresh lookup');
   if(amount>remaining)fail('amount_exceeds_remaining','Rights changed or mismatch; refresh lookup');
-  if(walletProvider!==raw||connected!==w)fail('wallet_changed','Wallet changed');
+  await checkWalletAccount();
   // Only count mint_click once live, positive entitlement and amount are verified.
   trackMint('mint_click');
   if(sponsored){
    stage='sponsor_setup';
    if(!CONFIG.sponsorUrl)fail('sponsor_not_configured','Sponsor URL not configured');
-   const nonce=await minter.nonces(w),deadline=BigInt(Math.floor(Date.now()/1000)+300);
+   const nonce=state.nonce,deadline=BigInt(Math.floor(Date.now()/1000)+300);
    stage='signature';
    $('mintStatus').textContent='Waiting for your signature. Open your wallet app or browser wallet, review and approve the mint authorization. Gas paid by ';link($('mintStatus'),'Project Redbird','whitepaper.html');$('mintStatus').append('.');
    trackMint('mint_signature_requested');
-   const signature=await awaitWalletApproval('mintReminder',()=>signer.signTypedData({name:'Rightful Rights Minter',version:'1',chainId:1404,verifyingContract:CONFIG.minter},{Claim:[{name:'wallet',type:'address'},{name:'amount',type:'uint256'},{name:'nonce',type:'uint256'},{name:'deadline',type:'uint256'}]},{wallet:w,amount,nonce,deadline}));
+   const payload=ethers.TypedDataEncoder.getPayload({name:'Rightful Rights Minter',version:'1',chainId:1404,verifyingContract:CONFIG.minter},{Claim:[{name:'wallet',type:'address'},{name:'amount',type:'uint256'},{name:'nonce',type:'uint256'},{name:'deadline',type:'uint256'}]},{wallet:w,amount,nonce,deadline});
+   // Same EIP-712 authorization as before, without starting a wallet-backed
+   // BrowserProvider (which can query the offline legacy RPC).
+   const signature=await awaitWalletApproval('mintReminder',()=>raw.request({method:'eth_signTypedData_v4',params:[w.toLowerCase(),JSON.stringify(payload)]}));
    trackMint('mint_signature_received');
-   if(walletProvider!==raw||connected!==w)fail('wallet_changed','Wallet changed');
+   await checkWalletAccount();
    stage='sponsor';submitted=true;
    $('mintStatus').textContent='Submitting sponsored mint and waiting for confirmation…';
    trackMint('mint_sponsor_requested');
@@ -215,8 +260,14 @@ $('mintButton').onclick=async()=>{
    if(!response.ok||!result?.ok)fail(response.ok?'sponsor_rejected':response.status>=500?'sponsor_http_5xx':'sponsor_http_4xx',result?.error||'Sponsor rejected request');
    if(!hash)fail('missing_tx_hash','Sponsor did not return a transaction hash');
    stage='confirmation';
-   const receipt=await provider.getTransactionReceipt(hash);
-   if(!receipt)fail('receipt_missing','Check sponsored transaction on explorer');
+   let receipt;
+   try{
+    receipt=await withRpc(async p=>{
+     const r=await p.getTransactionReceipt(hash);
+     if(!r)throw Error('Sponsored transaction not visible on this RPC yet');
+     return r;
+    });
+   }catch(e){fail('receipt_missing','Check sponsored transaction on explorer before retrying');}
    if(receipt.status===0){failedReceipt=true;fail('transaction_reverted','Sponsored mint transaction reverted');}
    if(receipt.status!==1||receipt.to?.toLowerCase()!==CONFIG.minter.toLowerCase())fail('receipt_mismatch','Check sponsored transaction on explorer');
    confirm();
@@ -231,8 +282,7 @@ $('mintButton').onclick=async()=>{
   if(await provider.getBalance(w)<gas*price)fail('insufficient_gas','Insufficient BDAG for estimated gas');
   stage='wallet';
   await identity((method,params)=>raw.request({method,params}));
-  const accounts=await raw.request({method:'eth_accounts'});
-  if(walletProvider!==raw||!accounts.length||ethers.getAddress(accounts[0])!==w||connected!==w)fail('wallet_changed','Wallet changed');
+  await checkWalletAccount();
   stage='wallet_submit';
   $('mintStatus').textContent='Waiting for wallet confirmation. Open your wallet app or browser wallet, review and approve the mint transaction. Estimated gas cost: '+ethers.formatEther(gas*price)+' BDAG.';
   submitted=true;trackMint('mint_wallet_tx_requested');
@@ -272,3 +322,4 @@ $('mintButton').onclick=async()=>{
   }
  }finally{mintInProgress=false;$('mintButton').classList.remove('mint-processing');$('mintButton').textContent='Mint RTFL';$('mintButton').removeAttribute('aria-busy');busy=false;$('read').disabled=!!connected;$('connect').disabled=false;$('wc').disabled=false;$('disconnect').disabled=!connected;const status=Array.from($('mintStatus').childNodes);updateMint();$('mintStatus').replaceChildren(...status);}
 };
+
