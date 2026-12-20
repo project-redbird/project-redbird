@@ -37,7 +37,15 @@
                 font-weight: 600;
                 overflow-wrap: anywhere;
             }
-            #connectionFailure button { margin-top: 8px; }
+            #connectionFailure button {
+                margin-top: 8px;
+                color: #ffffff;
+                background: #202126;
+                border: 1px solid #161000;
+                font-weight: 700;
+            }
+            #connectionFailure button:hover { color: #ffffff; background: #383940; }
+            #connectionFailure button:focus-visible { outline: 2px solid #161000; outline-offset: 3px; }
             .wallet-approval-pending {
                 color: #161000;
                 background: #ffde38;
