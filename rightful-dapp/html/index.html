@@ -64,7 +64,7 @@
         <script defer src="config.js"></script>
         <script defer src="network.js"></script>
         <script defer src="analytics.js?v=20261217"></script>
-        <script defer src="app.js?v=20261220e"></script>
+        <script defer src="app.js?v=20261220f"></script>
         <script defer src="community-stats.js?v=20261219b"></script>
     </head>
     <body>
@@ -166,7 +166,7 @@
                 <h2>Rightful token</h2>
                 <div class="mint-panel">
                     <h3>Mint Rightful Utility Tokens - Free</h3>
-                    <p>Sponsored minting uses the Community Network RPC. You only need to approve the signature in your wallet. To pay your own gas, your wallet must use the Community RPC.</p>
+                    <p>Connect your claims wallet using a working Community RPC. For sponsored minting, approve the signature in your wallet; Project Redbird pays the gas.</p>
                     <label><input type="checkbox" id="sponsored" checked> Sponsored minting (no BDAG gas)</label>
                     <p id="mintRights">Look up your Rights first.</p>
                     <label for="mintAmount">Mint a Few or Mint all Rightful (RTFL)</label>
@@ -238,7 +238,7 @@
                 </details>
                 <details>
                     <summary>Do I need the Community RPC to mint RTFL?</summary>
-                    <p>For sponsored minting, Rightful performs its blockchain reads and submits the mint on the Community Network. You still need to connect your BDAG claims wallet and approve the signature in your wallet. Some wallet apps may require a working network connection to approve the signature.</p>
+                    <p>Yes. Connect your BDAG claims wallet using a working Community RPC and approve the mint signature in your wallet. For sponsored minting, Rightful performs its blockchain reads and submits the mint on the Community Network.</p>
                     <p>To view RTFL in your wallet or to pay your own gas, set your BlockDAG network RPC to <code>https://rpc.community.bdag-us.org</code> (chain ID 1404). A different RPC can show a different fork, even with the same chain ID. You can also verify your RTFL balance on the explorer.</p>
                 </details>
             </section>
