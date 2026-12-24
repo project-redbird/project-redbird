@@ -219,6 +219,8 @@ $('mintButton').onclick=async()=>{
  }
  function confirm(){
   confirmed=true;trackMint('mint_success');
+  // Notify the local count immediately, before the entitlement refresh.
+  window.dispatchEvent(new Event('rtfl-minted'));
  }
  mintInProgress=true; busy=true; updateMint(); $('mintButton').classList.add('mint-processing'); $('mintButton').textContent='Minting RTFL…'; $('mintButton').setAttribute('aria-busy','true'); $('mintStatus').textContent='Checking mint eligibility…'; $('read').disabled=true; $('connect').disabled=true; $('wc').disabled=true; $('disconnect').disabled=true;
  trackMint('mint_attempt');
@@ -301,7 +303,7 @@ $('mintButton').onclick=async()=>{
    if(receipt.status===0){failedReceipt=true;fail('transaction_reverted','Sponsored mint transaction reverted');}
    if(receipt.status!==1||receipt.to?.toLowerCase()!==CONFIG.minter.toLowerCase())fail('receipt_mismatch','Check sponsored transaction on explorer');
    confirm();
-   busy=false;await lookup();mintTransactionStatus('Sponsored mint confirmed: '+fmt(amount)+' RTFL · ',hash);window.dispatchEvent(new Event('rtfl-minted'));return;
+   busy=false;await lookup();mintTransactionStatus('Sponsored mint confirmed: '+fmt(amount)+' RTFL · ',hash);window.dispatchEvent(new Event('rtfl-mint-refresh'));return;
   }
   stage='gas';
   await minter.claim.staticCall(amount);
@@ -326,7 +328,7 @@ $('mintButton').onclick=async()=>{
   if(receipt.status!==1)fail('receipt_mismatch','Mint not confirmed');
   confirm();
   busy=false;await lookup();
-  mintTransactionStatus('Mint confirmed: '+fmt(amount)+' RTFL · ',hash);window.dispatchEvent(new Event('rtfl-minted'));
+  mintTransactionStatus('Mint confirmed: '+fmt(amount)+' RTFL · ',hash);window.dispatchEvent(new Event('rtfl-mint-refresh'));
  }catch(e){
   if(!confirmed){
    // Only an observed reverted receipt is a confirmed failure. A lost or
