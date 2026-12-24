@@ -109,3 +109,41 @@ The following new counts are not directly comparable to historical mint_click or
 The diagnostic table groups terminal outcomes by stage, fixed error category, gas mode and connection method. Sponsor and confirmation error events are also visible in the main event table; do not add them to terminal counts. A random attempt ID in the CSV correlates events from one accepted click; IDs are not wallet addresses. The CSV appends attempt_id, mint_mode, wallet_method, mint_stage and error_code to the existing columns. Old rows have blank diagnostics. No raw errors, transaction hashes, wallet addresses or signatures are included in these new analytics fields. The server allowlists all categories. Events are best-effort; missing events, abandoned sessions and a delayed receipt may leave attempts unresolved.
 
 Deploy analytics first: schema.sql adds five columns without deleting rows or changing existing columns. No new environment variable is required. Then deploy both frontend services with the matching app.js and analytics.js. Refresh the testing tab using ?admin, uncheck Exclude admin activity in analytics, and verify results without submitting a transaction for a wallet that has no remaining Rights. For an eligible wallet, you may cancel a signature prompt to verify mint_rejected without minting. Only run a successful-mint test with an eligible wallet and intended amount.
+
+## Shared Community mint-recipient count
+
+The analytics service now maintains the verified distinct RTFL mint-recipient
+checkpoint in the `rtfl_mint_checkpoint` PostgreSQL table (one row). The
+bundled `rtfl_mint_seed.json` is the verified public blockchain seed; it
+is included here because Render uses the analytics directory as its service root.
+
+- The worker starts with the newest persisted checkpoint, then scans only the
+  outstanding ranges every 60 seconds (or as soon as the preceding scan finishes
+  and the next scheduled interval occurs).
+- Community aggregator is attempted first, Phantom RPC second. Chain ID,
+  Community fork hash, checkpoint hashes, 60-block confirmation depth, event
+  integrity and matching totalSupply are verified before committing a range.
+- A PostgreSQL advisory lock prevents overlapping workers during deployments.
+- `GET /mint-wallet-count` returns only the shared count, block number and
+  last successful check time. It never makes a blockchain query or accepts
+  a count update from a visitor.
+- The dApp reads this aggregate every 60 seconds. After a confirmed mint, it
+  immediately displays +1 locally. A repeat mint can temporarily overcount;
+  the next successful scheduled fetch reconciles the number with the shared
+  verified unique-wallet count. The provisional addition is never persisted
+  or reported to the count service. Existing anonymous mint analytics remain
+  unchanged.
+- If the analytics service sleeps, the worker also sleeps. An always-on
+  instance is recommended for predictable refreshes and fast first reads.
+
+Deploy analytics first; verify
+`https://rightful-analytics.onrender.com/mint-wallet-count` returns a JSON
+aggregate, then deploy both static frontend services. No new environment
+variables, new service, or signer change are required. The schema migration
+creates a new table only; keep existing analytics events and configuration.
+
+Run the mock RPC/DB and browser behavior tests from the repository root:
+
+```sh
+node --test rightful-dapp/analytics/test/mint-wallet-stats.test.js
+```

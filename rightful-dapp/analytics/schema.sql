@@ -9,3 +9,10 @@ ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS mint_mode text NOT NULL DE
 ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS wallet_method text NOT NULL DEFAULT '';
 ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS mint_stage text NOT NULL DEFAULT '';
 ALTER TABLE analytics_events ADD COLUMN IF NOT EXISTS error_code text NOT NULL DEFAULT '';
+
+-- Shared verified public RTFL mint-recipient checkpoint (no visitor data).
+CREATE TABLE IF NOT EXISTS rtfl_mint_checkpoint (
+  id integer PRIMARY KEY CHECK (id = 1),
+  checkpoint jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
