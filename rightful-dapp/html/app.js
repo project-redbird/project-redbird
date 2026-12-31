@@ -199,6 +199,8 @@ function mintErrorCode(e){
  return 'other';
 }
 
+// Server errors are fixed categories; never track arbitrary response text.
+const sponsorErrorCodes=new Set('sponsor_disabled sponsor_busy sponsor_recovering sponsor_pending_nonce sponsor_invalid_request sponsor_invalid_deadline sponsor_insufficient_rights sponsor_contract_revert sponsor_fee_limit sponsor_budget_exhausted sponsor_insufficient_funds sponsor_network_mismatch sponsor_rpc_failure sponsor_internal_error sponsor_broadcast_uncertain sponsor_confirmation_pending sponsor_tx_reverted sponsor_receipt_mismatch sponsor_nonce_consumed sponsor_authorization_expired sponsor_request_lost'.split(' '));
 // Never retry a transaction automatically across RPCs.
 $('mintButton').onclick=async()=>{
  // This gate precedes ALL mint analytics and refuses disconnected, stale UI,
@@ -213,8 +215,8 @@ $('mintButton').onclick=async()=>{
   try{window.RTFLAnalytics?.track(event,undefined,{attemptId,mintMode:mode,walletMethod,mintStage:stage,errorCode});}catch{}
  }
  function fail(code,message){reason=code;throw Error(message);}
- function recordHash(value){
-  if(typeof value==='string'&&/^0x[0-9a-fA-F]{64}$/.test(value)){hash=value;trackMint('mint_tx_submitted');return true;}
+ function recordHash(value,broadcast=true){
+  if(typeof value==='string'&&/^0x[0-9a-fA-F]{64}$/.test(value)){hash=value;if(broadcast)trackMint('mint_tx_submitted');return true;}
   return false;
  }
  function confirm(){
@@ -286,10 +288,21 @@ $('mintButton').onclick=async()=>{
    stage='sponsor';submitted=true;
    $('mintStatus').textContent='Submitting sponsored mint and waiting for confirmation…';
    trackMint('mint_sponsor_requested');
-   const response=await fetch(CONFIG.sponsorUrl.replace(/\/$/,'')+'/mint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wallet:w,amount:String(amount),deadline:String(deadline),signature})});
+   let response;
+   try{response=await fetch(CONFIG.sponsorUrl.replace(/\/$/,'')+'/mint',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({wallet:w,amount:String(amount),deadline:String(deadline),signature})});}
+   catch{fail('sponsor_request_lost','Sponsor response unavailable. Check Rights and transaction history before retrying.');}
    let result;try{result=await response.json();}catch{fail(response.ok?'sponsor_invalid_response':response.status>=500?'sponsor_http_5xx':'sponsor_http_4xx','Sponsor returned an unreadable response');}
-   recordHash(result?.hash);
-   if(!response.ok||!result?.ok)fail(response.ok?'sponsor_rejected':response.status>=500?'sponsor_http_5xx':'sponsor_http_4xx',result?.error||'Sponsor rejected request');
+   // A signed hash may be known before broadcast. Only count submission when
+   // the signer has evidence the transaction was accepted (or mined).
+   recordHash(result?.hash,result?.broadcast!==false);
+   if(!response.ok||!result?.ok){
+    const code=sponsorErrorCodes.has(result?.code)?result.code:response.ok?'sponsor_rejected':response.status>=500?'sponsor_http_5xx':'sponsor_http_4xx';
+    // New signer explicitly distinguishes rejection before submission from an
+    // uncertain transaction. Legacy responses retain conservative handling.
+    if(sponsorErrorCodes.has(result?.code)&&result.attempted===false&&!hash)submitted=false;
+    if(code==='sponsor_tx_reverted'&&hash)failedReceipt=true;
+    fail(code,result?.error||'Sponsor rejected request');
+   }
    if(!hash)fail('missing_tx_hash','Sponsor did not return a transaction hash');
    stage='confirmation';
    let receipt;
@@ -334,20 +347,20 @@ $('mintButton').onclick=async()=>{
    // Only an observed reverted receipt is a confirmed failure. A lost or
    // ambiguous response after submission must not be treated as safe to retry.
    if(stage==='confirmation'&&e?.receipt?.status===0)failedReceipt=true;
-   let code=failedReceipt?'transaction_reverted':reason||mintErrorCode(e);
+   let code=reason||(failedReceipt?'transaction_reverted':mintErrorCode(e));
    const rejected=code==='user_rejected'&&(stage==='signature'||(stage==='wallet_submit'&&!hash));
    if(stage==='sponsor')trackMint('mint_sponsor_error',code);
    if(stage==='confirmation')trackMint('mint_confirmation_error',code);
    if(failedReceipt)trackMint('mint_failed',code);
    else if(rejected)trackMint('mint_rejected',code);
    else if(submitted)trackMint('mint_unconfirmed',code);
-   else if(['no_remaining_rights','amount_exceeds_remaining'].includes(code))trackMint('mint_ineligible',code);
+   else if(['no_remaining_rights','amount_exceeds_remaining','sponsor_insufficient_rights'].includes(code))trackMint('mint_ineligible',code);
    else if(stage==='signature')trackMint('mint_signature_error',code);
    else trackMint('mint_preflight_error',code);
    if(hash)mintTransactionStatus('Transaction ',hash,' — '+msg(e));
    else $('mintStatus').textContent=(submitted&&!rejected?'Submission attempted — check wallet history before retrying. ':'')+msg(e);
    if(submitted&&!rejected){mintRemaining=null;$('mintRights').textContent='Refresh Rights and check wallet history before another mint.';}
-   else if(['no_remaining_rights','amount_exceeds_remaining','rights_mismatch'].includes(code)){mintRemaining=null;$('mintRights').textContent='Rights have changed. Refresh Historical Entitlement before minting.';}
+   else if(['no_remaining_rights','amount_exceeds_remaining','rights_mismatch','sponsor_insufficient_rights'].includes(code)){mintRemaining=null;$('mintRights').textContent='Rights have changed. Refresh Historical Entitlement before minting.';}
   }else{
    // Chain success is already recorded; a later UI refresh is not a mint failure.
    mintTransactionStatus('Mint confirmed: ',hash,' — refresh Historical Entitlement.');
